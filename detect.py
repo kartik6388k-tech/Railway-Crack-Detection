@@ -26,9 +26,7 @@ except ImportError as exc:
     raise SystemExit(1)
 
 
-DEFAULT_WEIGHTS = Path(
-    r"E:\rail-wheel-crack-detection\pretrained weights\best.pt"
-)
+DEFAULT_WEIGHTS = Path(__file__).resolve().parent / "pretrained weights" / "best.pt"
 DEFAULT_OUTPUT_DIR = Path("results")
 DEFAULT_CONFIDENCE = 0.10
 DEFAULT_IOU = 0.45

@@ -5,7 +5,7 @@ from collections import Counter
 # CONFIGURATION
 # ============================================================
 
-DATASET_DIR = Path(r"E:\rail-wheel-crack-detection\dataset")
+DATASET_DIR = Path(__file__).resolve().parent / "dataset"
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 

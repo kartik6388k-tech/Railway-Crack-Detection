@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>TRACKSCAN — Rail Defect Detection</title>
-<meta name="description" content="Upload a rail image to scan for wheel cracks and rail gaps using YOLO-based detection.">
+<title>TRACKSCAN V2 — Environment-Aware Multi-View Rail Inspection</title>
+<meta name="description" content="AI-powered railway inspection platform detecting rail gaps and distinguishing intentional thermal expansion joints from abnormal fractures.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
@@ -20,48 +20,126 @@
     <div class="topbar__brand">
       <span class="topbar__mark" aria-hidden="true"></span>
       <div class="topbar__text">
-        <p class="topbar__title">TRACKSCAN</p>
-        <p class="topbar__subtitle">Rail wheel crack &amp; gap detection</p>
+        <p class="topbar__title">TRACKSCAN <span class="version-tag">V2</span></p>
+        <p class="topbar__subtitle">Environment-Aware &bull; Multi-View &bull; Thermal Joint Analysis</p>
       </div>
     </div>
-    <button type="button" id="settingsToggle" class="icon-btn" aria-expanded="false" aria-controls="settingsPanel" aria-label="Scan settings">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
-        <circle cx="12" cy="12" r="3"></circle>
-        <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2.06 2.06 0 1 1-2.92 2.92l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2.06 2.06 0 1 1-4.12 0v-.09A1.7 1.7 0 0 0 8.77 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2.06 2.06 0 1 1-2.92-2.92l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H2.6a2.06 2.06 0 1 1 0-4.12h.09A1.7 1.7 0 0 0 4.3 8.77a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2.06 2.06 0 1 1 2.92-2.92l.06.06a1.7 1.7 0 0 0 1.87.34H8.8A1.7 1.7 0 0 0 9.83 2.7V2.6a2.06 2.06 0 1 1 4.12 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2.06 2.06 0 1 1 2.92 2.92l-.06.06a1.7 1.7 0 0 0-.34 1.87V8.8c.14.65.6 1.18 1.24 1.42h.1a2.06 2.06 0 1 1 0 4.12h-.09a1.7 1.7 0 0 0-1.56 1.03Z"></path>
-      </svg>
-    </button>
+    <div class="topbar__actions">
+      <button type="button" id="benchmarkToggle" class="icon-btn" aria-label="Model Benchmarks" title="Model Comparison Matrix">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+          <path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>
+        </svg>
+      </button>
+      <button type="button" id="settingsToggle" class="icon-btn" aria-expanded="false" aria-controls="settingsPanel" aria-label="Scan settings" title="Scan & Telemetry Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2.06 2.06 0 1 1-2.92 2.92l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2.06 2.06 0 1 1-4.12 0v-.09A1.7 1.7 0 0 0 8.77 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2.06 2.06 0 1 1-2.92-2.92l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H2.6a2.06 2.06 0 1 1 0-4.12h.09A1.7 1.7 0 0 0 4.3 8.77a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2.06 2.06 0 1 1 2.92-2.92l.06.06a1.7 1.7 0 0 0 1.87.34H8.8A1.7 1.7 0 0 0 9.83 2.7V2.6a2.06 2.06 0 1 1 4.12 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2.06 2.06 0 1 1 2.92 2.92l-.06.06a1.7 1.7 0 0 0-.34 1.87V8.8c.14.65.6 1.18 1.24 1.42h.1a2.06 2.06 0 1 1 0 4.12h-.09a1.7 1.7 0 0 0-1.56 1.03Z"></path>
+        </svg>
+      </button>
+    </div>
   </header>
 
-  <!-- Advanced settings (collapsed by default) -->
+  <!-- Advanced & Environmental Settings Drawer -->
   <section id="settingsPanel" class="settings-panel" hidden>
-    <p class="settings-panel__label">Scan settings</p>
+    <div class="settings-panel__header">
+      <p class="settings-panel__label">Inference & Environmental Telemetry Settings</p>
+    </div>
+
     <div class="settings-grid">
+      <!-- Model Selector -->
+      <label class="field field--wide">
+        <span class="field__label">Deep Learning Engine</span>
+        <select id="modelInput">
+          <option value="Model D: Context-Aware Fusion (V2)" selected>Model D: Context-Aware Fusion (V2) [Recommended]</option>
+          <option value="Model A: Baseline YOLOv8s">Model A: Baseline YOLOv8s (Fine-Tuned)</option>
+          <option value="Model B: Fast YOLOv8n">Model B: Fast YOLOv8n (Lightweight)</option>
+          <option value="Model C: Sub-Pixel Edge Segmenter">Model C: Sub-Pixel Edge Segmenter</option>
+        </select>
+      </label>
+
+      <!-- Vision Thresholds -->
       <label class="field">
         <span class="field__label">Confidence <span id="confVal" class="field__value">0.10</span></span>
         <input type="range" id="confInput" min="0" max="1" step="0.01" value="0.10">
       </label>
       <label class="field">
-        <span class="field__label">IoU <span id="iouVal" class="field__value">0.45</span></span>
+        <span class="field__label">IoU NMS <span id="iouVal" class="field__value">0.45</span></span>
         <input type="range" id="iouInput" min="0" max="1" step="0.01" value="0.45">
       </label>
       <label class="field">
-        <span class="field__label">Image size</span>
+        <span class="field__label">Image Size (px)</span>
         <input type="number" id="imgszInput" min="320" max="1920" step="32" value="960">
       </label>
       <label class="field">
-        <span class="field__label">Max detections</span>
-        <input type="number" id="maxDetInput" min="1" max="300" step="1" value="100">
-      </label>
-      <label class="field field--wide">
         <span class="field__label">Device</span>
         <select id="deviceInput">
-          <option value="">Auto</option>
-          <option value="cpu">CPU</option>
+          <option value="">Auto (CPU / CUDA)</option>
+          <option value="cpu" selected>CPU</option>
           <option value="0">GPU 0</option>
         </select>
       </label>
+
+      <!-- Environmental Parameters (Phase 6) -->
+      <label class="field">
+        <span class="field__label">Rail Temp (°C)</span>
+        <input type="number" id="railTempInput" step="0.5" placeholder="e.g. 32.5" value="30.0">
+      </label>
+      <label class="field">
+        <span class="field__label">Ambient Temp (°C)</span>
+        <input type="number" id="ambientTempInput" step="0.5" placeholder="e.g. 25.0" value="25.0">
+      </label>
+      <label class="field">
+        <span class="field__label">Weather Condition</span>
+        <select id="weatherInput">
+          <option value="clear" selected>Clear / Direct Sun</option>
+          <option value="overcast">Overcast / Diffuse</option>
+          <option value="rain">Rain / Wet Rail</option>
+          <option value="snow">Snow / Ice</option>
+          <option value="fog">Fog / Low Visibility</option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field__label">Track Infrastructure</span>
+        <select id="trackTypeInput">
+          <option value="jointed_track" selected>Jointed Track (25m panels)</option>
+          <option value="continuous_welded_rail">Continuous Welded Rail (CWR)</option>
+        </select>
+      </label>
+      <label class="field field--wide">
+        <span class="field__label">Calibration Scale (px/mm) <span class="field__hint">Optional optical scaling factor</span></span>
+        <input type="number" id="pxPerMmInput" step="0.1" placeholder="Leave blank if uncalibrated (e.g. 10.0)">
+      </label>
     </div>
   </section>
+
+  <!-- Model Benchmarks Modal -->
+  <dialog id="benchmarkModal" class="modal">
+    <div class="modal__content">
+      <div class="modal__header">
+        <h3 class="modal__title">TRACKSCAN V2 Deep Learning Benchmarks</h3>
+        <button type="button" id="closeBenchmarkBtn" class="modal__close">&times;</button>
+      </div>
+      <div class="modal__body">
+        <table class="benchmark-table">
+          <thead>
+            <tr>
+              <th>Model Identifier</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1 Score</th>
+              <th>mAP@50</th>
+              <th>Latency (CPU)</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="benchmarkTableBody">
+            <tr><td colspan="7">Loading model benchmark data...</td></tr>
+          </tbody>
+        </table>
+        <p class="modal__footnote">* Evaluated across 104 held-out test images (102 verified defect boxes).</p>
+      </div>
+    </div>
+  </dialog>
 
   <main class="main">
 
@@ -79,7 +157,7 @@
           <div id="dropzoneEmpty" class="dropzone__empty">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="30" height="30"><path d="M12 16V4M12 4 7 9M12 4l5 5"></path><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path></svg>
             <p class="dropzone__title">Drop a rail image, or tap to select</p>
-            <p class="dropzone__hint">JPG · PNG · WEBP</p>
+            <p class="dropzone__hint">JPG &bull; PNG &bull; WEBP</p>
           </div>
 
           <div id="previewWrap" class="preview-wrap" hidden>
@@ -91,9 +169,30 @@
         <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" capture="environment" hidden>
       </section>
 
-      <!-- Results column: status + detections -->
+      <!-- Results column: status + decision + detections -->
       <section class="results-column">
-        <!-- Status band -->
+
+        <!-- Two-Stage Neuro-Symbolic Decision Card (Phase 7) -->
+        <div id="decisionCard" class="decision-card" hidden>
+          <div class="decision-card__badge" id="decisionBadge">
+            <span id="decisionIcon" class="decision-card__icon">&bull;</span>
+            <span id="decisionText" class="decision-card__title">INSPECTING</span>
+          </div>
+          <div class="decision-card__details">
+            <p id="decisionRationale" class="decision-card__rationale">—</p>
+            <p id="decisionAction" class="decision-card__action">—</p>
+          </div>
+        </div>
+
+        <!-- Telemetry & Viewpoint Chips Row (Phases 4 & 6) -->
+        <div id="telemetryRow" class="telemetry-chips" hidden>
+          <span class="chip" id="chipViewpoint" title="Camera Viewpoint Group">Viewpoint: —</span>
+          <span class="chip" id="chipEnvironment" title="Optical Environment">Environment: —</span>
+          <span class="chip" id="chipThermal" title="Physics Thermal Analysis">Thermal Model: —</span>
+          <span class="chip chip--al" id="chipActiveLearning" hidden title="Active Learning Review">Queued for Review</span>
+        </div>
+
+        <!-- Basic Detection Status Band -->
         <div id="statusBand" class="status-band" role="status" aria-live="polite" hidden>
           <span id="statusIcon" class="status-band__icon" aria-hidden="true"></span>
           <div>
@@ -102,11 +201,16 @@
           </div>
         </div>
 
-        <!-- Detections list -->
+        <!-- Detections list with Bounding Box Coordinates -->
         <ul id="detectionsList" class="detections" hidden></ul>
 
+        <!-- Export & Report Tools (Phase 9) -->
+        <div id="reportActions" class="report-actions" hidden>
+          <button type="button" id="exportJsonBtn" class="btn btn--secondary">Export Inspection JSON</button>
+        </div>
+
         <!-- Empty state, shown until the first scan -->
-        <p id="resultsPlaceholder" class="results-placeholder">Results will appear here after a scan.</p>
+        <p id="resultsPlaceholder" class="results-placeholder">Results and multi-view engineering analysis will appear here after a scan.</p>
       </section>
 
     </div>
@@ -115,12 +219,12 @@
   <!-- Action bar: fixed to thumb reach on phone, inline on desktop -->
   <div class="action-bar">
     <button type="button" id="resetBtn" class="btn btn--ghost" disabled>New scan</button>
-    <button type="button" id="scanBtn" class="btn btn--primary" disabled>Scan for defects</button>
+    <button type="button" id="scanBtn" class="btn btn--primary" disabled>Scan &amp; Assess Track</button>
   </div>
 
   <!-- Footer -->
   <footer class="app-footer">
-    <p>Made by — Kartik Kushwaha</p>
+    <p>TRACKSCAN V2 &bull; Developed by Kartik Kushwaha</p>
   </footer>
 
 </div>

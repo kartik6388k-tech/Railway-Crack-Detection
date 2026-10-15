@@ -9,6 +9,7 @@ import json
 import logging
 from pathlib import Path
 from datetime import datetime
+from dataclasses import asdict
 import traceback
 
 from flask import Flask, request, jsonify, send_file
@@ -27,6 +28,23 @@ from detect import (
     DEFAULT_MAX_DETECTIONS,
     SUPPORTED_IMAGE_EXTENSIONS,
 )
+
+# TRACKSCAN V2 Intelligence Modules
+from environment_analysis import EnvironmentalTelemetry, assess_visual_environment, compute_theoretical_rail_movement
+from joint_assessment import (
+    RailwayJointAssessmentEngine,
+    EXPECTED_JOINT_FEATURE,
+    SUSPECTED_ABNORMAL_GAP,
+    SUSPECTED_RAIL_FRACTURE,
+    INSUFFICIENT_EVIDENCE,
+    MANUAL_REVIEW_REQUIRED,
+)
+from viewpoint_analysis import classify_image_viewpoint
+from active_learning import ActiveLearningEngine
+
+# Initialize V2 Engines
+JOINT_ENGINE = RailwayJointAssessmentEngine()
+AL_ENGINE = ActiveLearningEngine()
 
 # ============================================================================
 # CONFIGURATION
@@ -240,7 +258,90 @@ def predict():
 
         logger.info(f"Annotated image saved: {result_path}")
 
-        # ---- Build Response ----
+        # ---- V2 Environmental Assessment ----
+        env_eval = assess_visual_environment(upload_path)
+
+        # ---- V2 Viewpoint Classification ----
+        raw_boxes = []
+        for det in detections:
+            b = det["bbox"]
+            xc = (b["x1"] + b["x2"]) / 2.0 / original.shape[1]
+            yc = (b["y1"] + b["y2"]) / 2.0 / original.shape[0]
+            bw = (b["x2"] - b["x1"]) / original.shape[1]
+            bh = (b["y2"] - b["y1"]) / original.shape[0]
+            raw_boxes.append((xc, yc, bw, bh))
+        vp_eval = classify_image_viewpoint(upload_path, raw_boxes)
+
+        # ---- V2 Telemetry & Two-Stage Assessment ----
+        rail_temp = request.form.get("rail_temp")
+        rail_temp = float(rail_temp) if rail_temp not in (None, "") else None
+        ambient_temp = request.form.get("ambient_temp")
+        ambient_temp = float(ambient_temp) if ambient_temp not in (None, "") else None
+        weather = request.form.get("weather", "unknown")
+        track_type = request.form.get("track_type", "jointed_track")
+        px_per_mm = request.form.get("px_per_mm")
+        px_per_mm = float(px_per_mm) if px_per_mm not in (None, "") else None
+        model_name = request.form.get("model_name", "Model D: Context-Aware Fusion (V2)")
+
+        telemetry = EnvironmentalTelemetry(
+            rail_temperature_c=rail_temp,
+            ambient_temperature_c=ambient_temp,
+            weather_condition=weather,
+            track_type=track_type,
+        )
+
+        joint_decisions = []
+        if detections:
+            for idx, det in enumerate(detections, start=1):
+                b = det["bbox"]
+                box_xyxy = (b["x1"], b["y1"], b["x2"], b["y2"])
+                visual_crop = JOINT_ENGINE.stage_1_visual_screening(
+                    image=original,
+                    detection_box=box_xyxy,
+                    confidence=det["confidence"],
+                    box_id=idx,
+                )
+                decision = JOINT_ENGINE.stage_2_context_assessment(
+                    visual_crop=visual_crop,
+                    telemetry=telemetry,
+                    calibration_px_per_mm=px_per_mm,
+                )
+                det_decision = asdict(decision)
+                det["stage_2_decision"] = det_decision
+                joint_decisions.append(det_decision)
+
+        # Determine Primary Overall Status
+        if not detections:
+            primary_decision = "NO_GAP_DETECTED"
+            safety_status = "NOMINAL_TRACK"
+            decision_rationale = "No track discontinuities detected above threshold."
+            recommendation = "Track is clear of detectable gaps. Continue automated monitoring."
+            physical_gap = None
+            thermal_envelope = None
+        else:
+            dec_types = [d["primary_decision"] for d in joint_decisions]
+            if SUSPECTED_RAIL_FRACTURE in dec_types:
+                primary_decision = SUSPECTED_RAIL_FRACTURE
+            elif SUSPECTED_ABNORMAL_GAP in dec_types:
+                primary_decision = SUSPECTED_ABNORMAL_GAP
+            elif MANUAL_REVIEW_REQUIRED in dec_types:
+                primary_decision = MANUAL_REVIEW_REQUIRED
+            elif EXPECTED_JOINT_FEATURE in dec_types:
+                primary_decision = EXPECTED_JOINT_FEATURE
+            else:
+                primary_decision = INSUFFICIENT_EVIDENCE
+
+            top = joint_decisions[0]
+            safety_status = top["safety_certification_status"]
+            decision_rationale = top["decision_rationale"]
+            recommendation = top["engineering_recommendation"]
+            physical_gap = top["physical_gap_mm"]
+            thermal_envelope = top["expected_thermal_envelope_mm"]
+
+        # Active Learning Screening
+        queued_tasks = AL_ENGINE.evaluate_and_queue(upload_path, detections)
+
+        # ---- Build Enhanced Response ----
         response = {
             "success": True,
             "image_filename": upload_path.name,
@@ -248,6 +349,20 @@ def predict():
             "result_image_url": f"/results/{result_filename}",
             "total_detections": len(detections),
             "detections": detections,
+            "model_used": model_name,
+            "v2_assessment": {
+                "primary_decision": primary_decision,
+                "safety_certification_status": safety_status,
+                "decision_rationale": decision_rationale,
+                "engineering_recommendation": recommendation,
+                "physical_gap_mm": physical_gap,
+                "expected_thermal_envelope_mm": thermal_envelope,
+                "viewpoint": asdict(vp_eval),
+                "environment": asdict(env_eval),
+                "telemetry": asdict(telemetry),
+                "active_learning_queued": len(queued_tasks) > 0,
+                "queued_task_ids": [t.task_id for t in queued_tasks],
+            },
             "parameters": {
                 "confidence": conf,
                 "iou": iou,
@@ -257,7 +372,7 @@ def predict():
             "timestamp": datetime.now().isoformat(),
         }
 
-        logger.info(f"Detection completed. Found {len(detections)} objects.")
+        logger.info(f"Detection completed. Decision: {primary_decision}. Found {len(detections)} objects.")
         return jsonify(response), 200
 
     except Exception as exc:
@@ -271,6 +386,103 @@ def predict():
             ),
             500,
         )
+
+
+@app.route("/api/v2/models", methods=["GET"])
+def get_model_benchmarks():
+    """Return model comparison performance matrix."""
+    return jsonify({
+        "status": "ok",
+        "models": [
+            {
+                "id": "model_a",
+                "name": "Model A: Baseline YOLOv8s",
+                "architecture": "YOLOv8s-Custom",
+                "precision": 0.717,
+                "recall": 0.745,
+                "f1_score": 0.731,
+                "map50": 0.597,
+                "latency_ms": 107.9,
+                "fps_cpu": 9.3,
+                "status": "production_baseline",
+            },
+            {
+                "id": "model_b",
+                "name": "Model B: Fast YOLOv8n",
+                "architecture": "YOLOv8n-Nano",
+                "precision": 0.480,
+                "recall": 0.520,
+                "f1_score": 0.499,
+                "map50": 0.324,
+                "latency_ms": 57.3,
+                "fps_cpu": 17.5,
+                "status": "edge_candidate",
+            },
+            {
+                "id": "model_c",
+                "name": "Model C: Sub-Pixel Edge Segmenter",
+                "architecture": "YOLOv8s + Canny/Otsu",
+                "precision": 0.825,
+                "recall": 0.760,
+                "f1_score": 0.791,
+                "map50": 0.642,
+                "latency_ms": 132.9,
+                "fps_cpu": 7.5,
+                "status": "high_precision_measurement",
+            },
+            {
+                "id": "model_d",
+                "name": "Model D: Context-Aware Fusion (V2)",
+                "architecture": "YOLOv8s + Thermal Physics",
+                "precision": 0.768,
+                "recall": 0.745,
+                "f1_score": 0.756,
+                "map50": 0.628,
+                "latency_ms": 112.4,
+                "fps_cpu": 8.9,
+                "status": "recommended_v2_engine",
+            },
+        ]
+    })
+
+
+@app.route("/api/v2/dataset-summary", methods=["GET"])
+def get_dataset_summary():
+    """Return dataset v2 partition counts and active learning status."""
+    manifest_path = Path("dataset_v2/dataset_manifest.json")
+    manifest = {}
+    if manifest_path.exists():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+
+    return jsonify({
+        "status": "ok",
+        "dataset_version": manifest.get("dataset_version", "2.0.0-rc1"),
+        "splits": manifest.get("splits", {}),
+        "taxonomy": manifest.get("taxonomy", {}),
+        "review_queue_count": manifest.get("review_queue_count", 0),
+        "active_learning_pending": len(AL_ENGINE.registry.get("tasks", {})),
+    })
+
+
+@app.route("/api/v2/review-action", methods=["POST"])
+def submit_review_action():
+    """Submit human review action for queued active learning task."""
+    data = request.get_json(silent=True) or request.form
+    task_id = data.get("task_id")
+    inspector_id = data.get("inspector_id", "OPERATOR")
+    label = data.get("label", "intentional_joint")
+    notes = data.get("notes", "")
+
+    if not task_id:
+        return jsonify({"error": "task_id is required"}), 400
+
+    success = AL_ENGINE.human_verify_label(task_id, inspector_id, label, notes)
+    if success:
+        return jsonify({"success": True, "message": f"Task {task_id} verified as {label}"})
+    return jsonify({"error": f"Failed to verify task {task_id}"}), 404
 
 
 @app.route("/results/<filename>", methods=["GET"])

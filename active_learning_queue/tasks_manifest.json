@@ -1,0 +1,41 @@
+{
+  "tasks": {
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792091194": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792091194",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\dataset\\test\\images\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "detection_confidence": 0.22,
+      "detected_box": [
+        1375,
+        941,
+        1486,
+        1037
+      ],
+      "trigger_reason": "Low confidence prediction (0.220 < 0.35)",
+      "queued_timestamp": "2026-10-16T00:36:34Z",
+      "status": "VERIFIED",
+      "human_assigned_label": "intentional_joint",
+      "verified_by_inspector": "ENG_4082_KARTIK",
+      "verification_notes": "Mechanical fishplate confirmed.",
+      "verified_timestamp": "2026-10-16T00:36:34Z"
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_004447_343_1_1792091689": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_004447_343_1_1792091689",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_004447_343.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\static\\uploads\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_004447_343.jpg",
+      "detection_confidence": 0.2224,
+      "detected_box": [
+        1375,
+        941,
+        1486,
+        1037
+      ],
+      "trigger_reason": "Low confidence prediction (0.222 < 0.35)",
+      "queued_timestamp": "2026-10-16T00:44:49Z",
+      "status": "PENDING",
+      "human_assigned_label": null,
+      "verified_by_inspector": null,
+      "verification_notes": null
+    }
+  }
+}
