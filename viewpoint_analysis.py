@@ -252,11 +252,11 @@ def generate_viewpoint_report(benchmark_data: Dict[str, Any]):
 
 The test images were segmented into defensible optical viewpoint categories using computer vision heuristics (Hough transform line convergence, dominant bounding-box area percentage, and intensity variance):
 
-1. **Camera Distance Categories**:
-   - `CLOSE_UP`: Defect bounding box spans $> 8\\%$ of image area ($< 1.0\\text{m}$ equivalent).
-   - `STANDARD_RANGE`: Defect spans $0.8\\% - 8\\%$ of image area ($1.0 - 2.5\\text{m}$ equivalent).
-   - `LONG_RANGE`: Defect spans $< 0.8\\%$ of image area ($> 2.5\\text{m}$ equivalent).
-2. **Viewing Angle Categories**:
+1. **Camera Distance Categories (Visual Area Heuristic Proxy)**:
+   - `CLOSE_UP`: Defect bounding box spans $> 8\\%$ of image area ($< 1.0\\text{{m}}$ estimated visual equivalent).
+   - `STANDARD_RANGE`: Defect spans $0.8\\% - 8\\%$ of image area ($1.0 - 2.5\\text{{m}}$ estimated visual equivalent).
+   - `LONG_RANGE`: Defect spans $< 0.8\\%$ of image area ($> 2.5\\text{{m}}$ estimated visual equivalent).
+2. **Viewing Angle Categories (Hough Line Orientation Proxy)**:
    - `NADIR_TOP_DOWN`: Parallel track lines with steep vertical pitch ($> 75^\\circ$).
    - `OBLIQUE_PITCH`: Converging rail lines with $35^\\circ - 75^\\circ$ pitch.
    - `LOW_ANGLE_GRAZING`: Ground-level horizon view with shallow angle ($< 35^\\circ$).

@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.cache
+
+# Ultralytics runs
+runs/
+
+# Runtime uploads and results
+static/uploads/*
+!static/uploads/.gitkeep
+static/results/*
+!static/results/.gitkeep
+active_learning_queue/pending_review/*
+!active_learning_queue/pending_review/.gitkeep
+
+# Temporary files
+dataset_abs.yaml
