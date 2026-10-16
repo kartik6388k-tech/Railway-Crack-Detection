@@ -90,6 +90,340 @@
       "human_assigned_label": null,
       "verified_by_inspector": null,
       "verification_notes": null
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_015311_191_1_1792095797": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_015311_191_1_1792095797",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_015311_191.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\static\\uploads\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_015311_191.jpg",
+      "detection_confidence": 0.2224,
+      "detected_box": [
+        1375,
+        941,
+        1486,
+        1037
+      ],
+      "trigger_reason": "Low confidence prediction (0.222 < 0.35)",
+      "queued_timestamp": "2026-10-16T01:53:17Z",
+      "status": "PENDING",
+      "human_assigned_label": null,
+      "verified_by_inspector": null,
+      "verification_notes": null
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_020840_421_1_1792096726": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_020840_421_1_1792096726",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_020840_421.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\static\\uploads\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_020840_421.jpg",
+      "detection_confidence": 0.2224,
+      "detected_box": [
+        1375,
+        941,
+        1486,
+        1037
+      ],
+      "trigger_reason": "Low confidence prediction (0.222 < 0.35)",
+      "queued_timestamp": "2026-10-16T02:08:46Z",
+      "status": "PENDING",
+      "human_assigned_label": null,
+      "verified_by_inspector": null,
+      "verification_notes": null
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792096726": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792096726",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\dataset\\test\\images\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "detection_confidence": 0.2,
+      "detected_box": [
+        50,
+        50,
+        150,
+        150
+      ],
+      "trigger_reason": "Low confidence prediction (0.200 < 0.35)",
+      "queued_timestamp": "2026-10-16T02:08:46Z",
+      "status": "PENDING",
+      "human_assigned_label": null,
+      "verified_by_inspector": null,
+      "verification_notes": null
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792096769": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792096769",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\dataset\\test\\images\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "detection_confidence": 0.21,
+      "detected_box": [
+        50,
+        50,
+        150,
+        150
+      ],
+      "trigger_reason": "Low confidence prediction (0.210 < 0.35)",
+      "queued_timestamp": "2026-10-16T02:09:29Z",
+      "status": "VERIFIED",
+      "human_assigned_label": "intentional_joint",
+      "verified_by_inspector": "TEST_INSPECTOR",
+      "verification_notes": "Verified in unit test.",
+      "verified_timestamp": "2026-10-16T02:09:29Z"
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_020930_555_1_1792096776": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_020930_555_1_1792096776",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_020930_555.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\static\\uploads\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_020930_555.jpg",
+      "detection_confidence": 0.2224,
+      "detected_box": [
+        1375,
+        941,
+        1486,
+        1037
+      ],
+      "trigger_reason": "Low confidence prediction (0.222 < 0.35)",
+      "queued_timestamp": "2026-10-16T02:09:36Z",
+      "status": "PENDING",
+      "human_assigned_label": null,
+      "verified_by_inspector": null,
+      "verification_notes": null
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792096776": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792096776",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\dataset\\test\\images\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "detection_confidence": 0.2,
+      "detected_box": [
+        50,
+        50,
+        150,
+        150
+      ],
+      "trigger_reason": "Low confidence prediction (0.200 < 0.35)",
+      "queued_timestamp": "2026-10-16T02:09:36Z",
+      "status": "VERIFIED",
+      "human_assigned_label": "intentional_joint",
+      "verified_by_inspector": "INSPECTOR_TEST",
+      "verification_notes": "Verified in test",
+      "verified_timestamp": "2026-10-16T02:09:36Z"
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792097324": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792097324",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\dataset\\test\\images\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "detection_confidence": 0.21,
+      "detected_box": [
+        50,
+        50,
+        150,
+        150
+      ],
+      "trigger_reason": "Low confidence prediction (0.210 < 0.35)",
+      "queued_timestamp": "2026-10-16T02:18:44Z",
+      "status": "VERIFIED",
+      "human_assigned_label": "intentional_joint",
+      "verified_by_inspector": "TEST_INSPECTOR",
+      "verification_notes": "Verified in unit test.",
+      "verified_timestamp": "2026-10-16T02:18:44Z"
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_021845_155_1_1792097327": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_021845_155_1_1792097327",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_021845_155.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\static\\uploads\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_021845_155.jpg",
+      "detection_confidence": 0.2224,
+      "detected_box": [
+        1375,
+        941,
+        1486,
+        1037
+      ],
+      "trigger_reason": "Low confidence prediction (0.222 < 0.35)",
+      "queued_timestamp": "2026-10-16T02:18:47Z",
+      "status": "PENDING",
+      "human_assigned_label": null,
+      "verified_by_inspector": null,
+      "verification_notes": null
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792097327": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792097327",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\dataset\\test\\images\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "detection_confidence": 0.2,
+      "detected_box": [
+        50,
+        50,
+        150,
+        150
+      ],
+      "trigger_reason": "Low confidence prediction (0.200 < 0.35)",
+      "queued_timestamp": "2026-10-16T02:18:47Z",
+      "status": "VERIFIED",
+      "human_assigned_label": "intentional_joint",
+      "verified_by_inspector": "INSPECTOR_TEST",
+      "verification_notes": "Verified in test",
+      "verified_timestamp": "2026-10-16T02:18:47Z"
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792135273": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792135273",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\dataset\\test\\images\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "detection_confidence": 0.21,
+      "detected_box": [
+        50,
+        50,
+        150,
+        150
+      ],
+      "trigger_reason": "Low confidence prediction (0.210 < 0.35)",
+      "queued_timestamp": "2026-10-16T12:51:13Z",
+      "status": "VERIFIED",
+      "human_assigned_label": "intentional_joint",
+      "verified_by_inspector": "TEST_INSPECTOR",
+      "verification_notes": "Verified in unit test.",
+      "verified_timestamp": "2026-10-16T12:51:13Z"
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_125114_104_1_1792135277": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_125114_104_1_1792135277",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_125114_104.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\static\\uploads\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_125114_104.jpg",
+      "detection_confidence": 0.2224,
+      "detected_box": [
+        1375,
+        941,
+        1486,
+        1037
+      ],
+      "trigger_reason": "Low confidence prediction (0.222 < 0.35)",
+      "queued_timestamp": "2026-10-16T12:51:17Z",
+      "status": "PENDING",
+      "human_assigned_label": null,
+      "verified_by_inspector": null,
+      "verification_notes": null
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792135277": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792135277",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\dataset\\test\\images\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "detection_confidence": 0.2,
+      "detected_box": [
+        50,
+        50,
+        150,
+        150
+      ],
+      "trigger_reason": "Low confidence prediction (0.200 < 0.35)",
+      "queued_timestamp": "2026-10-16T12:51:17Z",
+      "status": "VERIFIED",
+      "human_assigned_label": "intentional_joint",
+      "verified_by_inspector": "INSPECTOR_TEST",
+      "verification_notes": "Verified in test",
+      "verified_timestamp": "2026-10-16T12:51:17Z"
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792137030": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792137030",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\dataset\\test\\images\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "detection_confidence": 0.21,
+      "detected_box": [
+        50,
+        50,
+        150,
+        150
+      ],
+      "trigger_reason": "Low confidence prediction (0.210 < 0.35)",
+      "queued_timestamp": "2026-10-16T13:20:30Z",
+      "status": "VERIFIED",
+      "human_assigned_label": "intentional_joint",
+      "verified_by_inspector": "TEST_INSPECTOR",
+      "verification_notes": "Verified in unit test.",
+      "verified_timestamp": "2026-10-16T13:20:30Z"
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_132031_132_1_1792137035": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_132031_132_1_1792137035",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_132031_132.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\static\\uploads\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_132031_132.jpg",
+      "detection_confidence": 0.2224,
+      "detected_box": [
+        1375,
+        941,
+        1486,
+        1037
+      ],
+      "trigger_reason": "Low confidence prediction (0.222 < 0.35)",
+      "queued_timestamp": "2026-10-16T13:20:35Z",
+      "status": "PENDING",
+      "human_assigned_label": null,
+      "verified_by_inspector": null,
+      "verification_notes": null
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792137035": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792137035",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\dataset\\test\\images\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "detection_confidence": 0.2,
+      "detected_box": [
+        50,
+        50,
+        150,
+        150
+      ],
+      "trigger_reason": "Low confidence prediction (0.200 < 0.35)",
+      "queued_timestamp": "2026-10-16T13:20:35Z",
+      "status": "VERIFIED",
+      "human_assigned_label": "intentional_joint",
+      "verified_by_inspector": "INSPECTOR_TEST",
+      "verification_notes": "Verified in test",
+      "verified_timestamp": "2026-10-16T13:20:35Z"
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792142570": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792142570",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\dataset\\test\\images\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "detection_confidence": 0.21,
+      "detected_box": [
+        50,
+        50,
+        150,
+        150
+      ],
+      "trigger_reason": "Low confidence prediction (0.210 < 0.35)",
+      "queued_timestamp": "2026-10-16T14:52:50Z",
+      "status": "VERIFIED",
+      "human_assigned_label": "intentional_joint",
+      "verified_by_inspector": "TEST_INSPECTOR",
+      "verification_notes": "Verified in unit test.",
+      "verified_timestamp": "2026-10-16T14:52:50Z"
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_145250_478_1_1792142575": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_145250_478_1_1792142575",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_145250_478.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\static\\uploads\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_20261016_145250_478.jpg",
+      "detection_confidence": 0.2224,
+      "detected_box": [
+        1375,
+        941,
+        1486,
+        1037
+      ],
+      "trigger_reason": "Low confidence prediction (0.222 < 0.35)",
+      "queued_timestamp": "2026-10-16T14:52:55Z",
+      "status": "PENDING",
+      "human_assigned_label": null,
+      "verified_by_inspector": null,
+      "verification_notes": null
+    },
+    "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792142575": {
+      "task_id": "task_Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c_0_1792142575",
+      "image_filename": "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "original_path": "E:\\rail-wheel-crack-detection\\dataset\\test\\images\\Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg",
+      "detection_confidence": 0.2,
+      "detected_box": [
+        50,
+        50,
+        150,
+        150
+      ],
+      "trigger_reason": "Low confidence prediction (0.200 < 0.35)",
+      "queued_timestamp": "2026-10-16T14:52:55Z",
+      "status": "VERIFIED",
+      "human_assigned_label": "intentional_joint",
+      "verified_by_inspector": "INSPECTOR_TEST",
+      "verification_notes": "Verified in test",
+      "verified_timestamp": "2026-10-16T14:52:55Z"
     }
   }
 }

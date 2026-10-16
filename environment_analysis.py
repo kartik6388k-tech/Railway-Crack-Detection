@@ -143,6 +143,7 @@ def compute_theoretical_rail_movement(telemetry: EnvironmentalTelemetry) -> Dict
 
 
 if __name__ == "__main__":
+    ROOT_DIR = Path(__file__).resolve().parent
     test_img = ROOT_DIR / "dataset" / "test" / "images" / "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg"
     logger.info("Testing Visual Environment Assessment...")
     env_eval = assess_visual_environment(test_img)

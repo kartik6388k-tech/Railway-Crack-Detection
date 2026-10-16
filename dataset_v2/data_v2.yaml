@@ -1,19 +1,14 @@
+# TRACKSCAN V2.1 Dataset Configuration
+# Stage A: Binary gap localization (same as original)
 path: E:/rail-wheel-crack-detection/dataset_v2
 train: train/images
 val: valid/images
 test: test/images
-stage_a:
-  nc: 1
-  names:
+
+nc: 1
+names:
   - railway-gap
-stage_b:
-  nc: 6
-  names:
-  - intentional_joint
-  - abnormal_joint_gap
-  - rail_fracture
-  - surface_crack
-  - other_track_defect
-  - uncertain
-version: 2.0.0
+
+# Metadata
+version: 2.1.0
 license: CC BY 4.0

@@ -3,17 +3,37 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.cache
+*.cache.npy
+.pytest_cache/
 
-# Ultralytics runs
+# Environment
+.env
+
+# Ultralytics runs & training outputs
 runs/
+!runs/v21_comparison_results.json
+!runs/v21/
+!runs/v21/**
 
-# Runtime uploads and results
+# Generated / Augmented Datasets
+dataset_augmented/
+dataset_abs.yaml
+dataset_v2/train/
+dataset_v2/valid/
+dataset_v2/test/
+
+# Runtime uploads and detection outputs
 static/uploads/*
 !static/uploads/.gitkeep
 static/results/*
 !static/results/.gitkeep
+results/*_detected.*
+
+# Active Learning Queues
 active_learning_queue/pending_review/*
 !active_learning_queue/pending_review/.gitkeep
+active_learning_queue/verified_labels/*
+!active_learning_queue/verified_labels/.gitkeep
 
-# Temporary files
-dataset_abs.yaml
+# Archived models & experiments
+archive/

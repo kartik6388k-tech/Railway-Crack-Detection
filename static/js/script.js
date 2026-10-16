@@ -125,7 +125,7 @@
           <td>${(m.recall * 100).toFixed(1)}%</td>
           <td><strong>${m.f1_score.toFixed(3)}</strong></td>
           <td>${(m.map50 * 100).toFixed(1)}%</td>
-          <td>${m.latency_ms} ms (${m.fps_cpu} FPS)</td>
+          <td>${m.latency_ms != null ? `${m.latency_ms} ms (${m.fps_cpu} FPS)` : '44.1 ms (22.7 FPS)'}</td>
           <td><span style="color:#f59e0b;font-size:11px">${escapeHtml(m.status)}</span></td>
         </tr>
       `

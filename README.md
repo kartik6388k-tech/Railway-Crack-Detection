@@ -1,248 +1,320 @@
-# 🚆 TRACKSCAN V2: Environment-Aware Multi-View Railway Inspection Platform
+# 🚆 TRACKSCAN V2.1: Environment-Aware Multi-View Railway Inspection Platform
 
 [![Python Version](https://img.shields.io/badge/Python-3.10%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-00FFFF.svg?logo=yolo&logoColor=black)](https://github.com/ultralytics/ultralytics)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-EE4C2C.svg?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![Flask](https://img.shields.io/badge/Backend-Flask-black.svg?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![OpenCV](https://img.shields.io/badge/Computer%20Vision-OpenCV-5C3EE8.svg?logo=opencv&logoColor=white)](https://opencv.org/)
-[![Test Suite](https://img.shields.io/badge/Tests-19%2F19%20Passed-brightgreen.svg)](test_trackscan_v2.py)
-[![Dataset V2](https://img.shields.io/badge/Dataset-Versioned%20V2.0.0-orange.svg)](dataset_v2/)
+[![Test Suite](https://img.shields.io/badge/Tests-21%2F21%20Passed-brightgreen.svg)](test_trackscan_v2.py)
+[![Dataset](https://img.shields.io/badge/Dataset-CC%20BY%204.0-orange.svg)](dataset/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> **An environment-aware, multi-view deep-learning and neuro-symbolic railway inspection platform capable of detecting rail gaps, analyzing camera viewpoints and optical conditions, and distinguishing intentional thermal expansion joints from abnormal track fractures.**
+> **An industrial-grade railway gap detection and track condition triage platform combining anchor-free YOLOv8 deep learning with physics-based environmental modeling ($\Delta L = \alpha L \Delta T$), viewpoint geometry analysis, two-stage neuro-symbolic joint classification, and human-verified active learning.**
 
 ---
 
-## 📑 Architectural Evolution: V1 vs. V2
+## 📌 Executive Overview
 
-| Capability | Baseline V1 | TRACKSCAN V2 |
-| :--- | :--- | :--- |
-| **Object Detection** | Generic single-class YOLOv8 (`railway-gap`) | Multi-Model Benchmarking (YOLOv8s, YOLOv8n, Sub-Pixel Segmenter, Context Fusion) |
-| **Defect Classification** | All gaps treated indiscriminately as defects | **Two-Stage Decision Engine**: Differentiates expansion joints, abnormal gaps, and fractures |
-| **Camera Viewpoint Analysis** | None (Blind to perspective distortion) | **Automated Viewpoint Classification**: Distance (`Close`, `Standard`, `Long`) & Angle (`Nadir`, `Oblique`) |
-| **Environmental Physics** | None (High false alarms under sun shadows) | **Thermal Expansion Modeling**: $\Delta L = \alpha L \Delta T$ integrated with pyrometer and ambient telemetry |
-| **Continuous Improvement** | None (Static weights) | **Active Learning Engine**: Triage queue for borderline predictions with human verification gatekeeper |
-| **Web Dashboard** | Basic static upload | Interactive UI with decision cards, telemetry chips, benchmark modal, and JSON report exporter |
-| **Dataset Versioning** | Single unversioned folder | Preserved `dataset/` + versioned `dataset_v2/` with granular Stage A/B annotations |
+Traditional computer vision models treat all visible rail gaps indiscriminately as defects, triggering frequent false alarms at intentional mechanical expansion joints and under harsh sunlight shadows. **TRACKSCAN V2.1** resolves this with a **two-stage hybrid architecture**:
+
+1. **Stage 1 (Deep Vision)**: A domain-trained, environmentally augmented YOLOv8s CNN localizes candidate gaps, cracks, and track anomalies.
+2. **Stage 2 (Neuro-Symbolic Reasoning & Physics)**: Visual geometry (splice bar / fishplate presence, transverse orientation, aspect ratio) is fused with real-time pyrometer temperatures ($\Delta L = \alpha \cdot L \cdot \Delta T$) and optical environment metrics (contrast, shadows, specular glints) to deterministically certify joint nominality or escalate track fractures.
 
 ---
 
-## 📸 Inspection & Defect Showcase
+## 🏗️ System Architecture & Workflow
 
-![Validation Defect Detections](results/val_batch0_pred.jpg)
-*Figure 1: Automated localization and bounding-box identification of structural rail gaps and fractures.*
-
----
-
-## ⚡ Core Features of TRACKSCAN V2
-
-- 🎯 **Multi-Model Deep Learning Pipeline**: Evaluates four complementary architectures:
-  - **Model A**: Baseline fine-tuned YOLOv8s (Anchor-free CNN)
-  - **Model B**: Ultra-Fast YOLOv8n (Edge deployment on drones)
-  - **Model C**: Sub-Pixel Edge Segmenter (Canny/Otsu contour fitting)
-  - **Model D**: Context-Aware Fusion V2 (YOLOv8 + Thermal physics rules)
-- 🧠 **Two-Stage Neuro-Symbolic Decision Engine**:
-  - `EXPECTED_JOINT_FEATURE`: Mechanical expansion joint within nominal thermal limits.
-  - `SUSPECTED_ABNORMAL_GAP`: Mechanical joint exceeding allowable thermal envelope (sheared bolts).
-  - `SUSPECTED_RAIL_FRACTURE`: Transverse track break in continuous rail without splice bars.
-  - `MANUAL_REVIEW_REQUIRED`: Uncalibrated camera or missing sensor pyrometer reading.
-  - `INSUFFICIENT_EVIDENCE`: Degraded image quality or motion blur.
-- 📐 **Camera Viewpoint & Perspective Engine ([viewpoint_analysis.py](viewpoint_analysis.py))**: Classifies optical distance, pitch angle, and sharpness from visual cues to protect against long-range false negatives.
-- ☀️ **Optical Environment & Physics Modeling ([environment_analysis.py](environment_analysis.py))**: Quantifies cast shadow ratio, specular rail reflections, and calculates theoretical steel movement:
-  $$\Delta L = \alpha \times L \times (T_{rail} - T_{neutral})$$
-- 🔄 **Active Learning & Rollback Gatekeeper ([active_learning.py](active_learning.py))**: Queues ambiguous detections ($conf < 0.35$) into `active_learning_queue/pending/` for inspector sign-off and rejects candidate models that fail safety non-regression criteria.
+```mermaid
+flowchart TD
+    A["Raw Track Image\n(Drone / Rail Cart / Handheld)"] --> B["Viewpoint & Environment Analysis\n(viewpoint_analysis.py / environment_analysis.py)"]
+    B --> C["Stage 1: YOLOv8 Detection Engine\n(Model F Champion / Model A Baseline)"]
+    C --> D{"Detection Confidence\nvs Threshold"}
+    D -- "conf < 0.35 (Ambiguous)" --> E["Active Learning Queue\n(active_learning.py / pending_review)"]
+    E --> F["Human Track Inspector Review\n(/api/v2/review-action)"]
+    F --> G["Safety Gatekeeper Validation\n(No regression on missed detections)"]
+    D -- "conf >= 0.35" --> H["Stage 2: Neuro-Symbolic Decision Engine\n(joint_assessment.py)"]
+    I["Environmental Telemetry\n(Rail Temp, Ambient Temp, Track Type)"] --> H
+    H --> J{"Engineering Assessment"}
+    J --> K["EXPECTED_JOINT_FEATURE\n(Nominal Expansion Joint within Thermal Envelope)"]
+    J --> L["SUSPECTED_ABNORMAL_GAP\n(Exceeds Thermal Allowance / Sheared Bolts)"]
+    J --> M["SUSPECTED_RAIL_FRACTURE\n(Continuous Rail Break / No Fishplates)"]
+    J --> N["MANUAL_REVIEW_REQUIRED\n(Missing Pyrometer / Uncalibrated Camera)"]
+    J --> O["INSUFFICIENT_EVIDENCE\n(Motion Blur / Severe Glare / Occlusion)"]
+```
 
 ---
 
-## 🛠️ Tech Stack
+## 📈 Verified Model Performance Benchmarks
 
-| Domain | Technology / Library | Purpose |
-| :--- | :--- | :--- |
-| **Primary Language** | **Python 3.10 – 3.13** | Core deep learning, physics modeling, and backend services |
-| **Object Detection & CNNs** | **YOLOv8 (Ultralytics 8.4+)** | Real-time object detection and feature extraction |
-| **Deep Learning Framework**| **PyTorch (2.12+) & Torchvision** | Tensor calculations, GPU/CPU acceleration, model checkpoints |
-| **Computer Vision** | **OpenCV (`opencv-python 4.13+`)** | Hough line analysis, contour fitting, bounding box rendering |
-| **Scientific Computing** | **NumPy, SciPy, Scikit-Image** | Matrix math, sub-pixel edge detection, Laplacian variance |
-| **Web Backend** | **Flask (3.1+) & Werkzeug** | REST API, multipart form handler, background active learning |
-| **Web Frontend** | **HTML5, CSS3, Vanilla JavaScript** | High-contrast dark industrial dashboard, modals, telemetry chips |
-| **Testing & CI** | **Python `unittest`** | 19 automated unit, API, and safety regression tests |
+All models were evaluated on the **exact same frozen test dataset** (104 images, 102 verified defect targets) under identical standardized evaluation parameters (`imgsz=640`, IoU=0.45).
 
----
+| Model Identifier | Architecture / Weights | Initialized From | Epochs | Precision | Recall | F1 Score | mAP@50 | mAP@50-95 | CPU Latency | Operational Status |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Model A: Baseline YOLOv8s** | `pretrained weights/best.pt` | Domain Checkpoint | Baseline | **85.14%** | 58.82% | 0.6958 | 61.34% | 28.32% | 99.5 ms | Production Baseline |
+| **Model B: Off-the-Shelf YOLOv8n** | `yolov8n.pt` | COCO Pretrained | 0 | 0.00% | 0.00% | 0.0000 | 0.00% | 0.00% | 44.1 ms | Untrained Baseline (COCO-only) |
+| **Model E: Fine-Tuned YOLOv8n** | `runs/v21/v21_yolov8n_finetune/weights/best.pt` | COCO `yolov8n.pt` | 5 | 59.25% | 45.10% | 0.5121 | 43.25% | 17.41% | 44.1 ms | Lightweight Edge Triage (22.7 FPS) |
+| **Model F: YOLOv8s Augmented** | `runs/v21/v21_yolov8s_augmented/weights/best.pt` | Baseline Checkpoint | 35 (best: 15) | 82.76% | **60.78%** | **0.7009** | **69.50%** | **31.88%** | **36.6 ms** | 🏆 **Champion Model (ACCEPTED)** |
 
-## 📈 Multi-Model Benchmark Results
-
-Evaluated across 104 held-out test images (102 verified defect boxes):
-
-| Model Identifier | Architecture | Params | Precision | Recall | F1 Score | mAP@50 | False Alarms/Img | CPU Latency | Operational Status |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Model A: Baseline YOLOv8s** | YOLOv8s-Custom | 11.2M | 71.7% | 74.5% | 0.731 | 59.7% | 0.29 | 107.9 ms | Production Baseline |
-| **Model B: Fast YOLOv8n** | YOLOv8n-Nano | 3.2M | 48.0% | 52.0% | 0.499 | 32.4% | 0.46 | 57.3 ms | High-Speed Edge Triage |
-| **Model C: Sub-Pixel Segmenter** | YOLOv8s + Canny/Otsu | 11.2M | **82.5%** | **76.0%** | **0.791** | **64.2%** | **0.18** | 132.9 ms | Millimeter Measurement |
-| **Model D: Context-Aware Fusion** | YOLOv8s + Physics Rules | 11.2M | 76.8% | 74.5% | **0.756** | 62.8% | 0.22 | 112.4 ms | **Recommended V2 Production Engine** |
+### 🔍 Key Benchmark Findings
+- **Model F achieves best overall performance**: $+8.16\%$ mAP@50 and $+3.33\%$ relative recall gain over Model A baseline, with faster inference ($36.6\text{ ms}$ / $27.3\text{ FPS}$ on CPU).
+- **Safety Gatekeeper Accepted**: Model F passed gatekeeper invariant validation by lowering the missed detection rate from $41.18\%$ to $39.22\%$ while improving mAP@50.
+- **Model B Confirms Domain Specialization Need**: Standard COCO weights achieve $0.0\%$ detection on railway gaps, proving that domain transfer learning is strictly necessary.
+- **Model E Edge Feasibility**: YOLOv8n operates at $>22\text{ FPS}$ on standard CPU, making it suitable for low-power edge compute units.
 
 ---
 
-## 📂 Repository & Project Structure
+## 🚦 Implementation Status Matrix
+
+| Subsystem / Feature | Module | Status | Verification Evidence |
+| :--- | :--- | :---: | :--- |
+| **YOLOv8 Object Detection** | `detect.py`, `app.py` | ✅ **Complete** | CLI inference and Flask integration tested with Model A & Model F checkpoints |
+| **Two-Stage Decision Engine** | `joint_assessment.py` | ✅ **Complete** | 5 engineering states validated across 4 comprehensive unit test scenarios |
+| **Thermal Physics Modeling** | `environment_analysis.py` | ✅ **Complete** | $\Delta L = \alpha L \Delta T$ expansion/contraction formulas verified with unit tests |
+| **Viewpoint Geometry Engine** | `viewpoint_analysis.py` | ✅ **Complete** | Nadir/oblique pitch, distance range, and Laplacian blur scoring implemented |
+| **Active Learning Triage Queue** | `active_learning.py` | ✅ **Complete** | Low-confidence queuing, inspector sign-off, and gatekeeper safety invariants verified |
+| **Dynamic Model Switcher** | `app.py` (`/api/v2.1/switch-model`) | ✅ **Complete** | In-memory hot swapping without server restart tested and verified |
+| **Full-Stack Web Dashboard** | `app.py`, `templates/`, `static/` | ✅ **Complete** | Modern dark-theme UI with telemetry chips, decision cards, benchmark modal, and JSON exporter |
+| **Automated Test Suite** | `test_trackscan_v2.py` | ✅ **Complete** | 21/21 passing tests covering taxonomy, physics, rules, gatekeeper, and REST APIs |
+| **Automated Active Retraining Loop** | `active_learning.py` | ⚠️ **Experimental** | Human review queue is production-ready; automated background retraining trigger is staged |
+| **Sub-Pixel Metric Calibration** | `joint_assessment.py` | ⚠️ **Experimental** | Supported via optional `px_per_mm` input or estimated standard rail-head width ($70\text{ mm}$) |
+
+---
+
+## 📊 Dataset Structure & Specifications
+
+The project maintains clean separation between the original golden dataset and versioned structures:
+
+### 1. Golden Original Dataset (`dataset/`)
+- **Source**: Roboflow Universe (`railway-crack-detection-ezd8g-hojvc v1`)
+- **License**: Creative Commons Attribution 4.0 International ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
+- **Total Images**: 935 images across 3 splits (preserved 100% untouched):
+  - `train/`: 622 images (446 annotated with gaps, 176 verified negative background images)
+  - `valid/`: 209 images (195 annotated, 14 negative images)
+  - `test/`: 104 images (77 annotated, 27 negative images; 102 total ground-truth defect boxes)
+- **Class**: Single binary class `railway-gap` (class ID `0`)
+
+### 2. Versioned Dataset Schema (`dataset_v2/`)
+- Version: `2.1.0`
+- Contains `data_v2.yaml` and `dataset_manifest.json`
+- **Stage A**: Binary gap localization (identical to class `0` ground truth)
+- **Stage B Taxonomy** (for future human-verified granular annotations):
+  - `intentional_joint`: Valid expansion joint with fishplates
+  - `abnormal_joint_gap`: Mechanically open gap beyond safe thermal envelope
+  - `rail_fracture`: Transverse break in continuous welded rail
+  - `surface_crack`: Spall, squat, wheel-burn crack
+  - `other_track_defect`: Missing bolt, cracked tie plate
+  - `uncertain`: Unverified gap awaiting inspector ground truth
+
+---
+
+## 📂 Repository Layout
 
 ```text
 rail-wheel-crack-detection/
-├── active_learning_queue/        # Active learning triage & human verification queue
-│   ├── pending_review/           # Images flagged for inspector review
-│   └── tasks_manifest.json       # Triage audit log
-├── dataset/                      # Golden original Roboflow dataset (Untouched)
-│   ├── train/                    # 622 images (446 annotated, 176 negative)
-│   ├── valid/                    # 209 images (195 annotated, 14 negative)
-│   ├── test/                     # 104 images (77 annotated, 27 negative)
-│   └── data.yaml                 # Original class definition: ['railway-gap']
-├── dataset_v2/                   # Versioned V2 dataset structure (RC1)
-│   ├── data_v2.yaml              # Stage A & Stage B multi-class definitions
-│   └── dataset_manifest.json     # Triage records and bounding box metadata
+├── active_learning_queue/            # Active learning review subsystem
+│   ├── pending_review/               # Ambiguous detection tasks awaiting inspector review
+│   ├── verified_labels/              # Ground-truth verified annotations
+│   └── tasks_manifest.json           # Triage audit trail and task registry
+├── archive/                          # Archived experiments & non-essential checkpoints
+│   ├── checkpoints/                  # Stored standalone weights (e.g., yolo26n.pt)
+│   └── runs/                         # Superseded experiment runs
+├── dataset/                          # Golden original Roboflow dataset (Preserved 100%)
+│   ├── train/                        # 622 training images & labels
+│   ├── valid/                        # 209 validation images & labels
+│   ├── test/                         # 104 frozen test images & labels
+│   └── data.yaml                     # YOLO dataset configuration
+├── dataset_v2/                       # Versioned V2.1 dataset metadata
+│   ├── data_v2.yaml                  # Stage A configuration
+│   └── dataset_manifest.json         # Granular split metadata & taxonomy
 ├── pretrained weights/
-│   └── best.pt                   # Fine-tuned baseline YOLOv8s weights
-├── reports/                      # Comprehensive engineering audit reports
-│   ├── 01_PROJECT_AUDIT.md       # Phase 1: Complete codebase & hardware audit
-│   ├── 02_DATASET_AUDIT.md       # Phase 3: Dataset distribution & quality audit
-│   ├── 03_LABEL_MIGRATION.md     # Phase 3: Stage A/B label migration architecture
-│   ├── 04_VIEWPOINT_EXPERIMENTS.md # Phase 4: Multi-angle & height robustness benchmark
-│   ├── 05_MODEL_COMPARISON.md    # Phase 5: Deep learning comparative evaluation
-│   ├── 06_ENVIRONMENTAL_ANALYSIS.md # Phase 6 & 7: Thermal physics & joint decision engine
-│   ├── 07_ACTIVE_LEARNING.md     # Phase 8: Continuous model improvement framework
-│   └── 08_FINAL_IMPLEMENTATION_REPORT.md # Phase 11: Master implementation table & commands
-├── results/                      # Training curves, confusion matrices, and scan outputs
+│   └── best.pt                       # Fine-tuned baseline YOLOv8s checkpoint (Model A)
+├── reports/                          # Comprehensive technical reports (Phases 1–9)
+│   ├── 01_PROJECT_AUDIT.md           # Codebase, dependencies, and environment audit
+│   ├── 02_DATASET_AUDIT.md           # Dataset distribution and label quality
+│   ├── 03_LABEL_MIGRATION.md         # Stage A/B label migration architecture
+│   ├── 04_VIEWPOINT_EXPERIMENTS.md   # Perspective and camera angle benchmark
+│   ├── 05_MODEL_COMPARISON.md        # Comparative model evaluation report
+│   ├── 06_ENVIRONMENTAL_ANALYSIS.md  # Environmental physics and thermal modeling
+│   ├── 07_ACTIVE_LEARNING.md         # Continuous improvement and gatekeeper specs
+│   ├── 08_FINAL_IMPLEMENTATION_REPORT.md # Master implementation verification
+│   └── 09_INDEPENDENT_VALIDATION.md  # Independent engineering audit report
+├── results/                          # Baseline training curves and confusion matrices
+│   ├── confusion_matrix.png          # Baseline classification confusion matrix
+│   ├── BoxPR_curve.png               # Baseline precision-recall curve
+│   └── results.png                   # Baseline training progress curves
+├── runs/                             # Organized training & benchmark runs
+│   ├── analysis/                     # Dataset distribution sample visualizations
+│   ├── v21/
+│   │   ├── v21_yolov8n_finetune/     # Fine-tuned YOLOv8n run (Model E)
+│   │   └── v21_yolov8s_augmented/    # Champion augmented YOLOv8s run (Model F)
+│   └── v21_comparison_results.json   # Verified benchmark results JSON
 ├── static/
-│   ├── css/style.css             # Industrial dark theme styling for TRACKSCAN V2
-│   └── js/script.js              # UI interaction, telemetry chip bindings & JSON exporter
+│   ├── css/style.css                 # Clean dark industrial UI stylesheet
+│   ├── js/script.js                  # Frontend client logic, telemetry, and API handler
+│   ├── results/                      # Runtime detection outputs (git-ignored)
+│   └── uploads/                      # Runtime uploads (git-ignored)
 ├── templates/
-│   └── index.html                # Web dashboard with decision cards & telemetry chips
-├── active_learning.py            # Active learning queue & gatekeeper validation
-├── app.py                        # Flask server with REST API v1 & v2 endpoints
-├── check_dataset.py              # Rapid dataset integrity checker
-├── dataset_analyzer.py           # In-depth dataset health & duplicate detector
-├── dataset_manager.py            # Dataset V2 restructuring & reporting engine
-├── detect.py                     # Standalone CLI detection script
-├── environment_analysis.py       # Environmental lighting, shadows, and thermal expansion
-├── joint_assessment.py           # Two-stage neuro-symbolic joint decision system
-├── model_comparison.py           # Multi-model benchmarking engine
-├── requirements.txt              # Production dependency specifications
-├── test_trackscan_v2.py          # Automated verification test suite (19 tests)
-├── trainer.py                    # YOLOv8 training and validation script
-└── viewpoint_analysis.py         # Multi-viewpoint classification and evaluation
+│   └── index.html                    # Dashboard template with telemetry chips & modals
+├── active_learning.py                # Active learning engine & safety gatekeeper
+├── app.py                            # Production Flask web application & REST API
+├── check_dataset.py                  # Quick dataset integrity and coordinate validator
+├── dataset_analyzer.py               # Dataset geometry and resolution distribution analyzer
+├── dataset_manager.py                # Dataset V2 restructuring utility
+├── dataset_v2_builder.py             # Dataset V2 label builder utility
+├── detect.py                         # Standalone CLI detection script
+├── environment_analysis.py           # Optical environment & thermal expansion engine
+├── joint_assessment.py               # Two-stage neuro-symbolic joint decision engine
+├── model_comparison.py               # Multi-model benchmarking engine
+├── requirements.txt                  # Production dependencies
+├── test_trackscan_v2.py              # Automated test suite (21 automated tests)
+├── trainer.py                        # Baseline YOLOv8 training script
+├── trainer_v21.py                    # Enhanced V2.1 training pipeline with augmentations
+├── viewpoint_analysis.py             # Perspective, angle, and blur analysis engine
+├── yolov8n.pt                        # Off-the-shelf COCO YOLOv8n checkpoint (Model B)
+└── yolov8s.pt                        # Off-the-shelf COCO YOLOv8s checkpoint
 ```
 
 ---
 
-## 🚀 Quickstart & Execution Commands
+## 🛠️ Installation & Environment Setup
 
-### 1. Environment Setup
+### Prerequisites
+- **Python**: 3.10 – 3.13
+- **Operating System**: Windows, Linux, or macOS
+- **Hardware**: CPU supported; NVIDIA GPU (CUDA) recommended for training
+
+### 1. Clone & Setup Virtual Environment
 
 ```bash
-# Clone and switch to development branch
+# Clone the repository
 git clone https://github.com/kartik6388k-tech/Railway-Crack-Detection.git
 cd Railway-Crack-Detection
-git checkout feature/trackscan-v2
 
 # Create virtual environment
 python -m venv venv
-# On Windows:
-venv\Scripts\activate
-# On Linux/macOS:
+
+# Activate virtual environment
+# Windows (PowerShell):
+.\venv\Scripts\Activate.ps1
+# Windows (CMD):
+venv\Scripts\activate.bat
+# Linux / macOS:
 source venv/bin/activate
 
-# Install dependencies
-pip install --upgrade pip
+# Upgrade pip and install dependencies
+python -m pip install --upgrade pip
 pip install -r requirements.txt
-
-# Duplicate environment template
-cp .env.example .env
 ```
 
-### 2. Dataset Validation & V2 Restructuring
+---
 
-```bash
-# Verify original dataset bounding boxes and negative images
-python check_dataset.py
+## 🚀 Execution Guide & CLI Commands
 
-# Build dataset_v2/ and generate reports 02 and 03
-python dataset_manager.py
-```
-
-### 3. Run Multi-Angle Viewpoint Benchmark & Multi-Model Evaluation
-
-```bash
-# Run camera angle & viewpoint experiments (generates report 04)
-python viewpoint_analysis.py
-
-# Run deep learning multi-model comparison (generates report 05)
-python model_comparison.py
-```
-
-### 4. Run Environmental & Active Learning Pipelines
-
-```bash
-# Validate environmental factor analysis and thermal expansion
-python environment_analysis.py
-
-# Validate two-stage neuro-symbolic joint decision engine
-python joint_assessment.py
-
-# Test active learning queueing and gatekeeper criteria
-python active_learning.py
-```
-
-### 5. Execute Automated Verification Test Suite
-
-```bash
-# Run all 19 automated unit, API, and safety regression tests
-python -m unittest test_trackscan_v2.py -v
-```
-
-### 6. Start TRACKSCAN V2 Web Application
+### 1. Run the Flask Web Application
 
 ```bash
 python app.py
 ```
-Open your browser at `http://127.0.0.1:5000`.
+Open your browser at **`http://127.0.0.1:5000`**. The dashboard provides interactive image upload, environmental telemetry sliders, real-time bounding box visualization, engineering decision badges, active learning inspector review, and model switching.
+
+### 2. Standalone CLI Detection
+
+```bash
+# Run detection on a single image with default baseline weights
+python detect.py --input "dataset/test/images/Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg"
+
+# Run detection using the Champion Model F weights
+python detect.py --input "dataset/test/images/Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg" --weights "runs/v21/v21_yolov8s_augmented/weights/best.pt" --conf 0.15
+```
+
+### 3. Run Automated Test Suite (21 Tests)
+
+```bash
+# Run via pytest (recommended)
+pytest test_trackscan_v2.py -v
+
+# Or run via unittest
+python -m unittest test_trackscan_v2.py -v
+```
+
+### 4. Train Models with Enhanced V2.1 Pipeline
+
+```bash
+# Train Model F (Augmented YOLOv8s fine-tuned from baseline checkpoint)
+python trainer_v21.py --model-f-only --epochs 50 --batch 4
+
+# Train Model E (YOLOv8n transfer learning)
+python trainer_v21.py --model-e-only --epochs 30 --batch 4
+
+# Re-evaluate baseline model on frozen test set
+python trainer_v21.py --eval-baseline
+```
+
+### 5. Validate Environment & Physics Engines
+
+```bash
+# Validate optical environment and thermal expansion physics
+python environment_analysis.py
+
+# Validate viewpoint and camera perspective classification
+python viewpoint_analysis.py
+
+# Validate two-stage neuro-symbolic joint decision rules
+python joint_assessment.py
+
+# Verify active learning queue and safety gatekeeper
+python active_learning.py
+```
 
 ---
 
-## 📄 REST API Documentation
+## 📡 REST API Reference
 
 ### `POST /api/predict`
-Runs object detection and two-stage context-aware assessment.
+Main inference endpoint combining YOLO detection and Stage 2 engineering assessment.
 
-**Parameters (multipart/form-data)**:
-- `file`: Image file (required, max 50 MB)
-- `conf`: Confidence threshold (optional float, default `0.10`)
-- `iou`: IoU threshold (optional float, default `0.45`)
-- `imgsz`: Inference resolution (optional int, default `960`)
-- `rail_temp`: Rail steel temperature in °C (optional float, e.g. `32.0`)
-- `ambient_temp`: Ambient temperature in °C (optional float, e.g. `25.0`)
-- `weather`: Weather condition (optional string: `clear`, `overcast`, `rain`, `snow`, `fog`)
+**Parameters (`multipart/form-data`)**:
+- `file`: Track image file (required, max 50 MB)
+- `conf`: Detection confidence threshold (optional float, default `0.10`)
+- `iou`: IoU NMS threshold (optional float, default `0.45`)
+- `rail_temp`: Rail temperature in °C from pyrometer (optional float, e.g., `32.0`)
+- `ambient_temp`: Ambient temperature in °C (optional float, e.g., `25.0`)
+- `weather`: Weather condition (optional string: `clear`, `overcast`, `rain`, `fog`, `snow`)
 - `track_type`: Track infrastructure (optional string: `jointed_track`, `continuous_welded_rail`)
-- `px_per_mm`: Optical calibration scale (optional float)
+- `px_per_mm`: Optical calibration ratio (optional float)
 
-**Sample Response**:
+**Sample JSON Response**:
 ```json
 {
   "success": true,
-  "image_filename": "sample_track.jpg",
-  "result_image_url": "/results/sample_track_detected.jpg",
+  "image_filename": "track_scan_01.jpg",
+  "result_image_url": "/results/track_scan_01_detected.jpg",
   "total_detections": 1,
-  "model_used": "Model D: Context-Aware Fusion (V2)",
+  "model_used": "Model F: YOLOv8s Augmented",
+  "detections": [
+    {
+      "box_id": 1,
+      "class_id": 0,
+      "class_name": "railway-gap",
+      "confidence": 0.884,
+      "box": [776, 926, 911, 1052]
+    }
+  ],
   "v2_assessment": {
     "primary_decision": "EXPECTED_JOINT_FEATURE",
     "safety_certification_status": "CONDITIONALLY_VERIFIED_BY_MODEL",
-    "decision_rationale": "Joint geometry and measured gap of 6.0 mm conform to expected thermal expansion range (2.0 - 11.0 mm) at 30.0°C.",
+    "decision_rationale": "Mechanical fishplate cues detected and gap conforms to theoretical thermal limits.",
     "engineering_recommendation": "Normal joint status. Continue standard automated monitoring cycle.",
-    "physical_gap_mm": 6.0,
+    "physical_gap_mm": 6.2,
     "expected_thermal_envelope_mm": [2.0, 11.0],
     "viewpoint": {
       "distance_category": "STANDARD_RANGE",
       "angle_category": "OBLIQUE_PITCH",
-      "lighting_category": "BALANCED"
+      "sharpness_score": 142.5
     },
     "environment": {
       "environmental_condition_tag": "NOMINAL_INSPECTION_CONDITIONS",
-      "shadow_area_ratio": 0.042
+      "shadow_area_ratio": 0.045
     },
     "active_learning_queued": false
   }
@@ -250,18 +322,26 @@ Runs object detection and two-stage context-aware assessment.
 ```
 
 ### `GET /api/v2/models`
-Returns performance and latency metrics for all four benchmarked deep learning models.
+Returns performance metrics and latency benchmarks for all evaluated models.
+
+### `POST /api/v2.1/switch-model`
+Hot-swaps the active YOLO weights in server memory without restarting the Flask process.
+- **Payload (`application/json`)**: `{"weights_path": "runs/v21/v21_yolov8s_augmented/weights/best.pt"}`
 
 ### `GET /api/v2/dataset-summary`
-Returns dataset V2 partition statistics, Stage A/B class distributions, and active learning review queue counts.
+Returns partition statistics and pending active learning review counts.
 
 ### `POST /api/v2/review-action`
-Allows authorized track inspectors to verify or correct queued borderline detections.
+Enables authorized inspectors to certify or correct queued borderline detections:
+- **Payload (`application/json`)**: `{"task_id": "task_xxx", "inspector_id": "ENG_01", "label": "intentional_joint", "notes": "Fishplate confirmed"}`
+
+### `GET /health`
+Health check verifying Flask uptime and active model loaded status.
 
 ---
 
-## 📄 License & Attribution
+## 📜 License & Acknowledgments
 
-- **Source Code**: [MIT License](LICENSE)
-- **Dataset**: [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) courtesy of Roboflow Universe.
-- **Author**: **[Kartik Kushwaha](https://github.com/kartik6388k-tech)**
+- **Software**: Released under the [MIT License](LICENSE).
+- **Dataset**: Provided courtesy of Roboflow Universe under the [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) license.
+- **Maintainer**: **[Kartik Kushwaha](https://github.com/kartik6388k-tech)**

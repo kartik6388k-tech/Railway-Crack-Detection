@@ -71,6 +71,7 @@ class ActiveLearningEngine:
         queues the image for mandatory human review instead of auto-labeling.
         """
         img_path = Path(image_path)
+        self._load_registry()
         queued_tasks = []
 
         for idx, det in enumerate(detections):
@@ -128,6 +129,7 @@ class ActiveLearningEngine:
         Inspector validates or corrects the label.
         Strict Anti-Contamination Rule: Only inspector-verified labels can enter the verified pool.
         """
+        self._load_registry()
         if task_id not in self.registry["tasks"]:
             logger.error(f"Task ID {task_id} not found in registry.")
             return False

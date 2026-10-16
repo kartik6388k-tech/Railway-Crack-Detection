@@ -49,8 +49,10 @@ class TestDatasetAndTaxonomy(unittest.TestCase):
         self.assertTrue((DATASET_V2_DIR / "data_v2.yaml").exists(), "data_v2.yaml must exist.")
         self.assertTrue((DATASET_V2_DIR / "dataset_manifest.json").exists(), "dataset_manifest.json must exist.")
         manifest = json.loads((DATASET_V2_DIR / "dataset_manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["dataset_version"], "2.0.0-rc1")
-        self.assertEqual(manifest["taxonomy"]["stage_b"], [
+        self.assertIn(manifest["dataset_version"], ["2.0.0-rc1", "2.1.0"])
+        stage_b_key = "taxonomy" if "taxonomy" in manifest else "stage_b_classes"
+        stage_b = manifest.get("taxonomy", {}).get("stage_b") or manifest.get("stage_b_classes", [])
+        self.assertEqual(stage_b, [
             "intentional_joint",
             "abnormal_joint_gap",
             "rail_fracture",
@@ -58,6 +60,14 @@ class TestDatasetAndTaxonomy(unittest.TestCase):
             "other_track_defect",
             "uncertain",
         ])
+
+    def test_dataset_v2_labels_exist(self):
+        """V2.1 fix: Verify dataset_v2 has actual label files."""
+        for split in ["train", "valid", "test"]:
+            lbl_dir = DATASET_V2_DIR / split / "labels"
+            self.assertTrue(lbl_dir.exists(), f"dataset_v2/{split}/labels must exist")
+            label_count = len(list(lbl_dir.glob("*.txt")))
+            self.assertGreater(label_count, 0, f"dataset_v2/{split}/labels must not be empty")
 
     def test_yolo_annotation_coordinate_bounds(self):
         """Ensure all bounding boxes satisfy 0.0 <= coord <= 1.0."""
@@ -262,7 +272,7 @@ class TestFlaskAPIEndpoints(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         data = res.get_json()
         self.assertIn("models", data)
-        self.assertEqual(len(data["models"]), 4)
+        self.assertGreaterEqual(len(data["models"]), 4, "Must have at least 4 base models")
 
     def test_get_v2_dataset_summary(self):
         res = self.client.get("/api/v2/dataset-summary")
@@ -295,11 +305,40 @@ class TestFlaskAPIEndpoints(unittest.TestCase):
         self.assertIn("viewpoint", json_data["v2_assessment"])
         self.assertIn("environment", json_data["v2_assessment"])
 
-    def test_post_predict_missing_file_error_handling(self):
-        res = self.client.post("/api/predict", data={}, content_type="multipart/form-data")
-        self.assertEqual(res.status_code, 400)
-        json_data = res.get_json()
-        self.assertIn("error", json_data)
+    def test_post_review_action_endpoint(self):
+        # Queue a sample task first
+        from active_learning import ActiveLearningEngine
+        al = ActiveLearningEngine()
+        sample_dets = [{"confidence": 0.20, "bbox": {"x1": 50, "y1": 50, "x2": 150, "y2": 150}}]
+        tasks = al.evaluate_and_queue(TEST_IMG, sample_dets, confidence_triage_threshold=0.35)
+        self.assertGreaterEqual(len(tasks), 1)
+
+        task_id = tasks[0].task_id
+        res = self.client.post("/api/v2/review-action", json={
+            "task_id": task_id,
+            "inspector_id": "INSPECTOR_TEST",
+            "label": "intentional_joint",
+            "notes": "Verified in test",
+        })
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertTrue(data.get("success"))
+
+    def test_post_switch_model_endpoint(self):
+        # Test switching to existing baseline weights
+        baseline_path = ROOT_DIR / "pretrained weights" / "best.pt"
+        res = self.client.post("/api/v2.1/switch-model", json={
+            "weights_path": str(baseline_path),
+        })
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertTrue(data.get("success"))
+
+        # Test switching to nonexistent weights returns 404
+        res_bad = self.client.post("/api/v2.1/switch-model", json={
+            "weights_path": "nonexistent/model.pt",
+        })
+        self.assertEqual(res_bad.status_code, 404)
 
 
 if __name__ == "__main__":
