@@ -7,6 +7,7 @@ Provides automated model regression testing and rollback protection.
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import shutil
@@ -250,23 +251,147 @@ Before any candidate model checkpoint is promoted to replace `pretrained weights
     logger.info("Report 07_ACTIVE_LEARNING.md generated successfully.")
 
 
+def create_parser() -> argparse.ArgumentParser:
+    """Create command-line argument parser with rich guiding descriptions."""
+    parser = argparse.ArgumentParser(
+        description="TRACKSCAN V2.1 -- Human-in-the-Loop Active Learning & Gatekeeper Engine",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Stage B Annotation Taxonomy:
+  - intentional_joint  : Valid mechanical joint with fishplates / splice bars
+  - abnormal_joint_gap : Mechanically open gap beyond safe thermal limits (sheared bolts)
+  - rail_fracture      : Transverse fracture in continuous rail
+  - surface_crack      : Head check, spall, squat, or wheel-burn crack
+  - other_track_defect : Missing fastener, broken tie plate
+  - uncertain          : Unverified ambiguity requiring further sensor review
+
+Usage Examples:
+  # 1. List all review tasks in the triage queue:
+  python active_learning.py --list-tasks
+
+  # 2. Inspector sign-off on a pending review task:
+  python active_learning.py --verify-task "task_Image-072_0" --inspector-id "ENG_902" --label "intentional_joint"
+
+  # 3. Run mock queueing and safety gatekeeper demonstration:
+  python active_learning.py --demo
+        """,
+    )
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Run mock queueing and gatekeeper safety validation demonstration.",
+    )
+    parser.add_argument(
+        "--list-tasks",
+        action="store_true",
+        help="Print summary of pending and verified review tasks from the manifest.",
+    )
+    parser.add_argument(
+        "--verify-task",
+        type=str,
+        default=None,
+        help="Task ID of the pending review item to sign off.",
+    )
+    parser.add_argument(
+        "--inspector-id",
+        type=str,
+        default=None,
+        help="Certified railway track inspector identifier.",
+    )
+    parser.add_argument(
+        "--label",
+        type=str,
+        default=None,
+        choices=[
+            "intentional_joint",
+            "abnormal_joint_gap",
+            "rail_fracture",
+            "surface_crack",
+            "other_track_defect",
+            "uncertain",
+        ],
+        help="Verified ground-truth condition class from Stage B taxonomy.",
+    )
+    parser.add_argument(
+        "--notes",
+        type=str,
+        default="",
+        help="Inspector notes or physical audit remarks.",
+    )
+    parser.add_argument(
+        "--generate-report",
+        action="store_true",
+        help="Regenerate reports/07_ACTIVE_LEARNING.md documentation.",
+    )
+    return parser
+
+
 if __name__ == "__main__":
-    generate_active_learning_report()
+    parser = create_parser()
+    args = parser.parse_args()
+
+    if args.generate_report:
+        generate_active_learning_report()
+
     engine = ActiveLearningEngine()
 
-    # Test Queueing
-    test_img = ROOT_DIR / "dataset" / "test" / "images" / "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg"
-    mock_detections = [
-        {"confidence": 0.22, "bbox": {"x1": 1375, "y1": 941, "x2": 1486, "y2": 1037}},  # Low confidence -> should queue
-        {"confidence": 0.85, "bbox": {"x1": 776, "y1": 926, "x2": 911, "y2": 1052}},    # High confidence -> pass
-    ]
-    tasks = engine.evaluate_and_queue(test_img, mock_detections, confidence_triage_threshold=0.35)
-    logger.info(f"Queued {len(tasks)} tasks for human review.")
+    if args.list_tasks:
+        tasks = engine.get_pending_tasks()
+        print("\n" + "=" * 65)
+        print(f"TRACKSCAN V2.1 -- Active Learning Review Queue ({len(tasks)} Pending)")
+        print("=" * 65)
+        if not tasks:
+            print("  No pending tasks awaiting review.")
+        for t in tasks:
+            print(f"  Task ID   : {t.get('task_id')}")
+            print(f"  Image     : {t.get('image_name')}")
+            print(f"  Confidence: {t.get('detection_confidence')}")
+            print(f"  Created   : {t.get('created_timestamp')}")
+            print("-" * 65)
+        print("=" * 65 + "\n")
 
-    if tasks:
-        task_id = tasks[0].task_id
-        engine.human_verify_label(task_id, inspector_id="ENG_4082_KARTIK", verified_label="intentional_joint", notes="Mechanical fishplate confirmed.")
+    elif args.verify_task is not None:
+        if not args.inspector_id or not args.label:
+            logger.error("--inspector-id and --label are required when verifying a task.")
+            raise SystemExit(1)
+        ok = engine.human_verify_label(
+            task_id=args.verify_task,
+            inspector_id=args.inspector_id,
+            verified_label=args.label,
+            notes=args.notes,
+        )
+        if ok:
+            print(f"[SUCCESS] Task {args.verify_task} verified as '{args.label}' by {args.inspector_id}.")
+        else:
+            print(f"[FAILED] Could not verify task {args.verify_task}.")
 
-    # Test Gatekeeper validation
-    passed, reason = engine.validate_candidate_model(candidate_map50=0.628, baseline_map50=0.597, candidate_missed_rate=0.25, baseline_missed_rate=0.28)
-    logger.info(f"Gatekeeper Model Check: {passed} -> {reason}")
+    elif args.demo or (not args.list_tasks and args.verify_task is None):
+        print("\n" + "=" * 65)
+        print("TRACKSCAN V2.1 -- Running Active Learning Demo Scenarios")
+        print("=" * 65)
+        test_img = ROOT_DIR / "dataset" / "test" / "images" / "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg"
+        mock_detections = [
+            {"confidence": 0.22, "bbox": {"x1": 1375, "y1": 941, "x2": 1486, "y2": 1037}},
+            {"confidence": 0.85, "bbox": {"x1": 776, "y1": 926, "x2": 911, "y2": 1052}},
+        ]
+        if test_img.exists():
+            demo_tasks = engine.evaluate_and_queue(test_img, mock_detections, confidence_triage_threshold=0.35)
+            print(f"Queued {len(demo_tasks)} ambiguous detections for human review.")
+            if demo_tasks:
+                task_id = demo_tasks[0].task_id
+                engine.human_verify_label(
+                    task_id,
+                    inspector_id="ENG_4082_KARTIK",
+                    verified_label="intentional_joint",
+                    notes="Mechanical fishplate confirmed.",
+                )
+                print(f"Verified demo task {task_id}.")
+
+        passed, reason = engine.validate_candidate_model(
+            candidate_map50=0.628,
+            baseline_map50=0.597,
+            candidate_missed_rate=0.25,
+            baseline_missed_rate=0.28,
+        )
+        print(f"Gatekeeper Model Invariant Check: {'PASSED' if passed else 'REJECTED'} -> {reason}")
+        print("=" * 65 + "\n")

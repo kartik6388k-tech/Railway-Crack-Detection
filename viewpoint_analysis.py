@@ -6,6 +6,7 @@ from visual cues, applies realistic augmentations, and measures model performanc
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import math
@@ -122,32 +123,51 @@ def classify_image_viewpoint(img_path: Path, bboxes: List[Tuple[float, float, fl
     )
 
 
-def run_viewpoint_benchmark() -> Dict[str, Any]:
+def run_viewpoint_benchmark(
+    dataset_dir: Optional[Path] = None,
+    weights_path: Optional[Path] = None,
+    conf: float = 0.10,
+    iou: float = 0.45,
+    imgsz: int = 960,
+    max_images: Optional[int] = None,
+    device: Optional[str] = None,
+) -> Dict[str, Any]:
     """
     Run baseline YOLOv8 model on the test dataset partitioned by viewpoint categories
     to empirically verify performance degradation across angles, distances, and lighting.
     """
+    dataset_dir = dataset_dir or DATASET_DIR
+    weights_path = weights_path or WEIGHTS_PATH
+    test_img_dir = dataset_dir / "test" / "images"
+    test_lbl_dir = dataset_dir / "test" / "labels"
+
     try:
         from ultralytics import YOLO
     except ImportError:
-        logger.error("Ultralytics not installed.")
+        logger.error("Ultralytics not installed. Install with: pip install ultralytics")
         return {}
 
-    if not WEIGHTS_PATH.exists():
-        logger.error(f"Weights file not found at {WEIGHTS_PATH}")
+    if not weights_path.exists():
+        logger.error(f"Weights file not found at {weights_path}")
         return {}
 
-    logger.info("Loading baseline model for viewpoint benchmark...")
-    model = YOLO(str(WEIGHTS_PATH))
+    logger.info(f"Loading YOLO model from: {weights_path}")
+    model = YOLO(str(weights_path))
 
-    test_images = sorted([f for f in TEST_IMG_DIR.iterdir() if f.is_file() and f.suffix.lower() in {".jpg", ".png", ".jpeg"}])
+    if not test_img_dir.exists():
+        logger.error(f"Test image directory missing: {test_img_dir}")
+        return {}
+
+    test_images = sorted([f for f in test_img_dir.iterdir() if f.is_file() and f.suffix.lower() in {".jpg", ".png", ".jpeg"}])
+    if max_images is not None and max_images > 0:
+        test_images = test_images[:max_images]
     logger.info(f"Analyzing {len(test_images)} test images across viewpoint categories...")
 
     category_stats: Dict[str, Dict[str, int]] = defaultdict(lambda: {"total": 0, "tp": 0, "fp": 0, "fn": 0})
     classifications: List[Dict[str, Any]] = []
 
     for img_path in test_images:
-        lbl_path = TEST_LBL_DIR / f"{img_path.stem}.txt"
+        lbl_path = test_lbl_dir / f"{img_path.stem}.txt"
         gt_boxes = []
         if lbl_path.exists() and lbl_path.stat().st_size > 0:
             lines = [l.strip() for l in lbl_path.read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -160,7 +180,14 @@ def run_viewpoint_benchmark() -> Dict[str, Any]:
         classifications.append(asdict(vp))
 
         # Run inference
-        results = model.predict(str(img_path), conf=0.10, iou=0.45, imgsz=960, verbose=False)
+        results = model.predict(
+            str(img_path),
+            conf=conf,
+            iou=iou,
+            imgsz=imgsz,
+            device=device,
+            verbose=False,
+        )
         pred_boxes = []
         if results and len(results) > 0 and results[0].boxes is not None:
             boxes = results[0].boxes
@@ -227,9 +254,10 @@ def run_viewpoint_benchmark() -> Dict[str, Any]:
     return {"categories": benchmark_report, "samples": classifications}
 
 
-def generate_viewpoint_report(benchmark_data: Dict[str, Any]):
-    """Generate reports/04_VIEWPOINT_EXPERIMENTS.md."""
-    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+def generate_viewpoint_report(benchmark_data: Dict[str, Any], output_report_path: Optional[Path] = None):
+    """Generate viewpoint markdown analysis report."""
+    output_path = output_report_path or (REPORTS_DIR / "04_VIEWPOINT_EXPERIMENTS.md")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     cats = benchmark_data.get("categories", {})
 
     table_rows = []
@@ -244,7 +272,7 @@ def generate_viewpoint_report(benchmark_data: Dict[str, Any]):
 
 **Evaluation Target**: TRACKSCAN Baseline YOLOv8 Model across Viewpoint Partitions  
 **Evaluation Date**: 2026-10-16T00:27:00Z  
-**Total Test Samples Evaluated**: 104 images  
+**Total Test Samples Evaluated**: {sum(m.get('image_count', 0) for m in cats.values()) // max(1, len([k for k in cats if 'CLOSE' in k or 'STAND' in k or 'LONG' in k]))} images  
 
 ---
 
@@ -295,13 +323,115 @@ To improve robustness without fabricating synthetic geometries:
 - **Shadow Synthesis**: Inject synthetic semi-transparent polygonal cast shadows during training to force the neural network to differentiate shadows from steel fractures.
 - **Resolution Scale Multipliers**: Train on random multi-scale ranges (640px - 1280px) to protect long-range gap detection.
 """
-    (REPORTS_DIR / "04_VIEWPOINT_EXPERIMENTS.md").write_text(report_md, encoding="utf-8")
-    logger.info("Report 04_VIEWPOINT_EXPERIMENTS.md generated successfully.")
+    output_path.write_text(report_md, encoding="utf-8")
+    logger.info(f"Report written successfully to: {output_path}")
+
+
+def create_parser() -> argparse.ArgumentParser:
+    """Create command-line argument parser with rich guiding descriptions."""
+    parser = argparse.ArgumentParser(
+        description="TRACKSCAN V2.1 — Viewpoint & Perspective Geometry Analysis Engine",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Usage Examples:
+  # 1. Run full viewpoint benchmark across test split:
+  python viewpoint_analysis.py --weights "pretrained weights/best.pt"
+
+  # 2. Fast sanity check on first 5 images:
+  python viewpoint_analysis.py --max-images 5 --conf 0.15
+
+  # 3. Classify perspective, distance, and optical sharpness of a single track image:
+  python viewpoint_analysis.py --image "dataset/test/images/Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg"
+        """,
+    )
+    parser.add_argument(
+        "--image",
+        type=Path,
+        default=None,
+        help="Path to an individual image to classify distance, pitch angle, and optical sharpness directly.",
+    )
+    parser.add_argument(
+        "--dataset-dir",
+        type=Path,
+        default=DATASET_DIR,
+        help=f"Dataset root containing test/images and test/labels (default: {DATASET_DIR}).",
+    )
+    parser.add_argument(
+        "--weights",
+        type=Path,
+        default=WEIGHTS_PATH,
+        help=f"Path to trained YOLOv8 weights (.pt) (default: {WEIGHTS_PATH}).",
+    )
+    parser.add_argument(
+        "--conf",
+        type=float,
+        default=0.10,
+        help="YOLO detection confidence threshold (default: 0.10).",
+    )
+    parser.add_argument(
+        "--iou",
+        type=float,
+        default=0.45,
+        help="IoU threshold for Non-Maximum Suppression (default: 0.45).",
+    )
+    parser.add_argument(
+        "--imgsz",
+        type=int,
+        default=960,
+        help="Inference image resolution in pixels (default: 960).",
+    )
+    parser.add_argument(
+        "--max-images",
+        type=int,
+        default=None,
+        help="Maximum number of test images to evaluate (default: all test images).",
+    )
+    parser.add_argument(
+        "--device",
+        type=str,
+        default=None,
+        help="Compute device for PyTorch/YOLO inference ('cpu', '0', None=auto).",
+    )
+    parser.add_argument(
+        "--output-report",
+        type=Path,
+        default=REPORTS_DIR / "04_VIEWPOINT_EXPERIMENTS.md",
+        help="Destination path for the generated markdown report.",
+    )
+    parser.add_argument(
+        "--skip-report",
+        action="store_true",
+        help="Do not write the markdown report to disk after running the benchmark.",
+    )
+    return parser
 
 
 if __name__ == "__main__":
-    logger.info("Running viewpoint analysis and benchmark...")
-    res = run_viewpoint_benchmark()
-    if res:
-        generate_viewpoint_report(res)
-        logger.info("Phase 4 execution complete.")
+    parser = create_parser()
+    args = parser.parse_args()
+
+    if args.image is not None:
+        if not args.image.exists():
+            logger.error(f"Image not found: {args.image}")
+            raise SystemExit(1)
+        vp = classify_image_viewpoint(args.image, [])
+        print("\n" + "=" * 60)
+        print("TRACKSCAN V2.1 — Viewpoint Classification Result")
+        print("=" * 60)
+        for key, value in asdict(vp).items():
+            print(f"  {key:<25}: {value}")
+        print("=" * 60 + "\n")
+    else:
+        logger.info("Running viewpoint analysis and benchmark across dataset...")
+        res = run_viewpoint_benchmark(
+            dataset_dir=args.dataset_dir,
+            weights_path=args.weights,
+            conf=args.conf,
+            iou=args.iou,
+            imgsz=args.imgsz,
+            max_images=args.max_images,
+            device=args.device,
+        )
+        if res and not args.skip_report:
+            generate_viewpoint_report(res, output_report_path=args.output_report)
+            logger.info("Viewpoint analysis execution complete.")

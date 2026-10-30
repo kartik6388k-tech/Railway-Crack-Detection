@@ -1,6 +1,7 @@
 """
 TRACKSCAN V2.1 — Dataset V2 Builder
-Builds dataset_v2 label directories from the original Roboflow dataset.
+===================================
+Builds dataset_v2 label directories and YAML manifests from the original Roboflow dataset.
 Preserves class 0 (railway-gap) as Stage A binary localization labels.
 Stage B condition sub-classification labels are initialized as 'uncertain'
 and must be verified by human inspectors before use.
@@ -10,11 +11,12 @@ Does NOT fabricate labels or invent defect sub-classes.
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 ROOT_DIR = Path(__file__).resolve().parent
 ORIGINAL_DATASET = ROOT_DIR / "dataset"
@@ -32,7 +34,10 @@ V2_DATASET = ROOT_DIR / "dataset_v2"
 STAGE_B_UNCERTAIN_CLASS = 5
 
 
-def build_v2_labels():
+def build_v2_labels(
+    src_dataset: Path = ORIGINAL_DATASET,
+    v2_dataset: Path = V2_DATASET,
+) -> Dict[str, Any]:
     """
     Copy original class-0 labels to dataset_v2 label directories.
     Stage A labels: Identical to original (class 0 = railway-gap).
@@ -41,11 +46,11 @@ def build_v2_labels():
     stats = {"train": {}, "valid": {}, "test": {}}
 
     for split in ["train", "valid", "test"]:
-        src_label_dir = ORIGINAL_DATASET / split / "labels"
-        dst_label_dir = V2_DATASET / split / "labels"
+        src_label_dir = src_dataset / split / "labels"
+        dst_label_dir = v2_dataset / split / "labels"
 
         # Verify source images exist in V2
-        v2_img_dir = V2_DATASET / split / "images"
+        v2_img_dir = v2_dataset / split / "images"
         if not v2_img_dir.exists():
             print(f"[WARNING] V2 image directory missing: {v2_img_dir}")
             continue
@@ -87,11 +92,11 @@ def build_v2_labels():
     return stats
 
 
-def build_v2_yaml():
+def build_v2_yaml(v2_dataset: Path = V2_DATASET) -> Path:
     """Generate a proper data_v2.yaml that Ultralytics can use directly for Stage A training."""
     yaml_content = f"""# TRACKSCAN V2.1 Dataset Configuration
 # Stage A: Binary gap localization (same as original)
-path: {V2_DATASET.as_posix()}
+path: {v2_dataset.as_posix()}
 train: train/images
 val: valid/images
 test: test/images
@@ -104,15 +109,15 @@ names:
 version: 2.1.0
 license: CC BY 4.0
 """
-    yaml_path = V2_DATASET / "data_v2.yaml"
+    yaml_path = v2_dataset / "data_v2.yaml"
     yaml_path.write_text(yaml_content, encoding="utf-8")
     print(f"[YAML] Written: {yaml_path}")
     return yaml_path
 
 
-def update_manifest(stats: dict):
+def update_manifest(stats: dict, v2_dataset: Path = V2_DATASET) -> Path:
     """Update dataset_manifest.json with accurate split statistics."""
-    manifest_path = V2_DATASET / "dataset_manifest.json"
+    manifest_path = v2_dataset / "dataset_manifest.json"
 
     manifest = {
         "dataset_version": "2.1.0",
@@ -141,14 +146,15 @@ def update_manifest(stats: dict):
 
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(f"[MANIFEST] Written: {manifest_path}")
+    return manifest_path
 
 
-def verify_v2_integrity():
+def verify_v2_integrity(v2_dataset: Path = V2_DATASET) -> List[str]:
     """Verify that all V2 image files have corresponding label files."""
     issues = []
     for split in ["train", "valid", "test"]:
-        img_dir = V2_DATASET / split / "images"
-        lbl_dir = V2_DATASET / split / "labels"
+        img_dir = v2_dataset / split / "images"
+        lbl_dir = v2_dataset / split / "labels"
         if not img_dir.exists() or not lbl_dir.exists():
             issues.append(f"{split}: Missing directory")
             continue
@@ -170,26 +176,81 @@ def verify_v2_integrity():
     return issues
 
 
+def create_parser() -> argparse.ArgumentParser:
+    """Create command-line argument parser with rich guiding descriptions."""
+    parser = argparse.ArgumentParser(
+        description="TRACKSCAN V2.1 — Dataset V2 & Manifest Builder",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Usage Examples:
+  # Build and verify dataset_v2:
+  python dataset_v2_builder.py
+
+  # Run only the integrity check on dataset_v2:
+  python dataset_v2_builder.py --verify-only
+
+  # Build to a custom destination directory:
+  python dataset_v2_builder.py --src-dataset "dataset" --v2-dataset "dataset_v2"
+        """,
+    )
+    parser.add_argument(
+        "--src-dataset",
+        type=Path,
+        default=ORIGINAL_DATASET,
+        help=f"Source original dataset directory containing train/valid/test splits (default: {ORIGINAL_DATASET}).",
+    )
+    parser.add_argument(
+        "--v2-dataset",
+        type=Path,
+        default=V2_DATASET,
+        help=f"Destination dataset_v2 directory (default: {V2_DATASET}).",
+    )
+    parser.add_argument(
+        "--verify-only",
+        action="store_true",
+        help="Only verify split integrity between image and label directories without re-copying files.",
+    )
+    parser.add_argument(
+        "--skip-verify",
+        action="store_true",
+        help="Skip the post-generation integrity check.",
+    )
+    return parser
+
+
 if __name__ == "__main__":
+    parser = create_parser()
+    args = parser.parse_args()
+
     print("=" * 60)
     print("TRACKSCAN V2.1 — Dataset V2 Builder")
     print("=" * 60)
 
-    print("\n--- Step 1: Building V2 Labels ---")
-    stats = build_v2_labels()
-
-    print("\n--- Step 2: Generating V2 YAML ---")
-    build_v2_yaml()
-
-    print("\n--- Step 3: Updating Manifest ---")
-    update_manifest(stats)
-
-    print("\n--- Step 4: Integrity Verification ---")
-    issues = verify_v2_integrity()
-
-    if issues:
-        print(f"\n[WARNING] {len(issues)} integrity issues found:")
-        for issue in issues:
-            print(f"  - {issue}")
+    if args.verify_only:
+        print("\n--- Running Integrity Verification Only ---")
+        issues = verify_v2_integrity(v2_dataset=args.v2_dataset)
+        if issues:
+            print(f"\n[WARNING] {len(issues)} integrity issues found:")
+            for issue in issues:
+                print(f"  - {issue}")
+        else:
+            print("\n[SUCCESS] Dataset V2.1 integrity verified.")
     else:
-        print("\n[SUCCESS] Dataset V2.1 is complete and verified.")
+        print("\n--- Step 1: Building V2 Labels ---")
+        stats = build_v2_labels(src_dataset=args.src_dataset, v2_dataset=args.v2_dataset)
+
+        print("\n--- Step 2: Generating V2 YAML ---")
+        build_v2_yaml(v2_dataset=args.v2_dataset)
+
+        print("\n--- Step 3: Updating Manifest ---")
+        update_manifest(stats, v2_dataset=args.v2_dataset)
+
+        if not args.skip_verify:
+            print("\n--- Step 4: Integrity Verification ---")
+            issues = verify_v2_integrity(v2_dataset=args.v2_dataset)
+            if issues:
+                print(f"\n[WARNING] {len(issues)} integrity issues found:")
+                for issue in issues:
+                    print(f"  - {issue}")
+            else:
+                print("\n[SUCCESS] Dataset V2.1 is complete and verified.")

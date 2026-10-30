@@ -1,11 +1,46 @@
+# ==============================================================================
+# TRACKSCAN V2.1: Multi-View Railway Inspection Platform - Dependencies
+# ==============================================================================
+# Installation:
+#   pip install -r requirements.txt
+#
+# Hardware / GPU Acceleration (Optional):
+#   For NVIDIA GPU acceleration with CUDA, install PyTorch beforehand:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+# ==============================================================================
+
+# --- Web Backend & REST API ---
+# Serves the inspection dashboard, model switcher, and active learning endpoints
 flask>=3.1.0
+
+# --- Deep Learning & Computer Vision ---
+# YOLOv8 object detection framework (Ultralytics) for candidate rail gap localization
 ultralytics>=8.3.0
+
+# Image processing, Laplacian sharpness filtering, Hough rail line convergence
 opencv-python>=4.10.0
+
+# Core numerical arrays, vector math, and bounding-box transformations
 numpy>=1.26.0
-pyyaml>=6.0.0
+
+# Image loading, preprocessing, and format conversions
 Pillow>=10.0.0
+
+# Dataset configuration parsing (data.yaml, data_v2.yaml)
+pyyaml>=6.0.0
+
+# --- Scientific Computing, Geometry & Environmental Physics ---
+# Confusion matrices, IoU calculations, and benchmark metric evaluations
 scikit-learn>=1.4.0
+
+# Visual feature extraction, contrast analysis, and texture heuristics
 scikit-image>=0.24.0
+
+# Optimization routines and statistical distributions for thermal envelope checks
 scipy>=1.14.0
+
+# Training loss curves, Precision-Recall curves, and benchmark visualizations
 matplotlib>=3.9.0
+
+# Dataset manifest generation, tabular metrics, and CSV reporting
 pandas>=2.2.0

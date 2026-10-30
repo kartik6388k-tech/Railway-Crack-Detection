@@ -20,6 +20,15 @@ Traditional computer vision models treat all visible rail gaps indiscriminately 
 1. **Stage 1 (Deep Vision)**: A domain-trained, environmentally augmented YOLOv8s CNN localizes candidate gaps, cracks, and track anomalies.
 2. **Stage 2 (Neuro-Symbolic Reasoning & Physics)**: Visual geometry (splice bar / fishplate presence, transverse orientation, aspect ratio) is fused with real-time pyrometer temperatures ($\Delta L = \alpha \cdot L \cdot \Delta T$) and optical environment metrics (contrast, shadows, specular glints) to deterministically certify joint nominality or escalate track fractures.
 
+### ✨ Key Highlights
+
+- **Champion Model F** achieves **69.50% mAP@50** with **27.3 FPS** on CPU — +8.16% over baseline
+- **Two-stage neuro-symbolic reasoning** eliminates false alarms at expansion joints
+- **Physics-based thermal modeling** validates gap widths against thermal expansion envelopes
+- **Active learning pipeline** with human-in-the-loop verification and safety gatekeeper
+- **Production-ready Flask dashboard** with real-time inference, telemetry, and model switching
+- **21/21 automated tests** passing across taxonomy, physics, rules, gatekeeper, and REST APIs
+
 ---
 
 ## 🏗️ System Architecture & Workflow
@@ -74,6 +83,8 @@ All models were evaluated on the **exact same frozen test dataset** (104 images,
 | **Active Learning Triage Queue** | `active_learning.py` | ✅ **Complete** | Low-confidence queuing, inspector sign-off, and gatekeeper safety invariants verified |
 | **Dynamic Model Switcher** | `app.py` (`/api/v2.1/switch-model`) | ✅ **Complete** | In-memory hot swapping without server restart tested and verified |
 | **Full-Stack Web Dashboard** | `app.py`, `templates/`, `static/` | ✅ **Complete** | Modern dark-theme UI with telemetry chips, decision cards, benchmark modal, and JSON exporter |
+| **Multi-Model Training Pipeline** | `trainer_v21.py` | ✅ **Complete** | Model E & F training with env augmentations, caching, and gatekeeper validation |
+| **Model Benchmarking Engine** | `model_comparison.py` | ✅ **Complete** | Multi-model evaluation on frozen test set with IoU/latency metrics |
 | **Automated Test Suite** | `test_trackscan_v2.py` | ✅ **Complete** | 21/21 passing tests covering taxonomy, physics, rules, gatekeeper, and REST APIs |
 | **Automated Active Retraining Loop** | `active_learning.py` | ⚠️ **Experimental** | Human review queue is production-ready; automated background retraining trigger is staged |
 | **Sub-Pixel Metric Calibration** | `joint_assessment.py` | ⚠️ **Experimental** | Supported via optional `px_per_mm` input or estimated standard rail-head width ($70\text{ mm}$) |
@@ -157,21 +168,21 @@ rail-wheel-crack-detection/
 │   └── index.html                    # Dashboard template with telemetry chips & modals
 ├── active_learning.py                # Active learning engine & safety gatekeeper
 ├── app.py                            # Production Flask web application & REST API
-├── check_dataset.py                  # Quick dataset integrity and coordinate validator
+├── config.py                         # Centralized configuration constants
+├── data_loader.py                    # Dataset loading and preprocessing utilities
 ├── dataset_analyzer.py               # Dataset geometry and resolution distribution analyzer
 ├── dataset_manager.py                # Dataset V2 restructuring utility
 ├── dataset_v2_builder.py             # Dataset V2 label builder utility
 ├── detect.py                         # Standalone CLI detection script
 ├── environment_analysis.py           # Optical environment & thermal expansion engine
+├── evaluate.py                       # Standalone evaluation utilities
 ├── joint_assessment.py               # Two-stage neuro-symbolic joint decision engine
+├── model.py                          # Model architecture definitions
 ├── model_comparison.py               # Multi-model benchmarking engine
-├── requirements.txt                  # Production dependencies
+├── requirements.txt                  # Production dependencies with detailed guide comments
 ├── test_trackscan_v2.py              # Automated test suite (21 automated tests)
-├── trainer.py                        # Baseline YOLOv8 training script
 ├── trainer_v21.py                    # Enhanced V2.1 training pipeline with augmentations
-├── viewpoint_analysis.py             # Perspective, angle, and blur analysis engine
-├── yolov8n.pt                        # Off-the-shelf COCO YOLOv8n checkpoint (Model B)
-└── yolov8s.pt                        # Off-the-shelf COCO YOLOv8s checkpoint
+└── viewpoint_analysis.py             # Perspective, angle, and blur analysis engine
 ```
 
 ---
@@ -206,6 +217,13 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
+### 2. (Optional) GPU Acceleration
+
+```bash
+# For NVIDIA GPU with CUDA 12.1
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+```
+
 ---
 
 ## 🚀 Execution Guide & CLI Commands
@@ -225,6 +243,9 @@ python detect.py --input "dataset/test/images/Image-072_jpg.rf.97b2a56484d158096
 
 # Run detection using the Champion Model F weights
 python detect.py --input "dataset/test/images/Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg" --weights "runs/v21/v21_yolov8s_augmented/weights/best.pt" --conf 0.15
+
+# Display result in OpenCV window
+python detect.py --input "path/to/image.jpg" --show
 ```
 
 ### 3. Run Automated Test Suite (21 Tests)
@@ -246,11 +267,24 @@ python trainer_v21.py --model-f-only --epochs 50 --batch 4
 # Train Model E (YOLOv8n transfer learning)
 python trainer_v21.py --model-e-only --epochs 30 --batch 4
 
+# Train both models
+python trainer_v21.py --epochs 50 --batch 4
+
 # Re-evaluate baseline model on frozen test set
 python trainer_v21.py --eval-baseline
+
+# Force retrain (ignore cached results)
+python trainer_v21.py --force-retrain --epochs 50 --batch 4
 ```
 
-### 5. Validate Environment & Physics Engines
+### 5. Run Model Comparison Benchmark
+
+```bash
+# Compare all models on the frozen test set
+python model_comparison.py
+```
+
+### 6. Validate Environment & Physics Engines
 
 ```bash
 # Validate optical environment and thermal expansion physics
@@ -274,14 +308,16 @@ python active_learning.py
 Main inference endpoint combining YOLO detection and Stage 2 engineering assessment.
 
 **Parameters (`multipart/form-data`)**:
-- `file`: Track image file (required, max 50 MB)
-- `conf`: Detection confidence threshold (optional float, default `0.10`)
-- `iou`: IoU NMS threshold (optional float, default `0.45`)
-- `rail_temp`: Rail temperature in °C from pyrometer (optional float, e.g., `32.0`)
-- `ambient_temp`: Ambient temperature in °C (optional float, e.g., `25.0`)
-- `weather`: Weather condition (optional string: `clear`, `overcast`, `rain`, `fog`, `snow`)
-- `track_type`: Track infrastructure (optional string: `jointed_track`, `continuous_welded_rail`)
-- `px_per_mm`: Optical calibration ratio (optional float)
+| Parameter | Type | Required | Default | Description |
+| :--- | :--- | :---: | :--- | :--- |
+| `file` | File | ✅ | — | Track image file (max 50 MB) |
+| `conf` | float | ❌ | `0.10` | Detection confidence threshold |
+| `iou` | float | ❌ | `0.45` | IoU NMS threshold |
+| `rail_temp` | float | ❌ | — | Rail temperature in °C from pyrometer |
+| `ambient_temp` | float | ❌ | — | Ambient temperature in °C |
+| `weather` | string | ❌ | `unknown` | `clear`, `overcast`, `rain`, `fog`, `snow` |
+| `track_type` | string | ❌ | `jointed_track` | `jointed_track` or `continuous_welded_rail` |
+| `px_per_mm` | float | ❌ | — | Optical calibration ratio |
 
 **Sample JSON Response**:
 ```json
@@ -322,7 +358,7 @@ Main inference endpoint combining YOLO detection and Stage 2 engineering assessm
 ```
 
 ### `GET /api/v2/models`
-Returns performance metrics and latency benchmarks for all evaluated models.
+Returns performance metrics and latency benchmarks for all evaluated models (A–F).
 
 ### `POST /api/v2.1/switch-model`
 Hot-swaps the active YOLO weights in server memory without restarting the Flask process.
@@ -338,6 +374,48 @@ Enables authorized inspectors to certify or correct queued borderline detections
 ### `GET /health`
 Health check verifying Flask uptime and active model loaded status.
 
+### `GET /api/config`
+Returns default configuration, model info, and upload constraints.
+
+---
+
+## 🧪 Technical Reports
+
+The `reports/` directory contains 9 comprehensive technical reports documenting every phase of the project:
+
+| Report | Phase | Description |
+| :--- | :---: | :--- |
+| `01_PROJECT_AUDIT.md` | 1 | Codebase structure, dependencies, and environment audit |
+| `02_DATASET_AUDIT.md` | 2 | Dataset distribution, label quality, and class balance analysis |
+| `03_LABEL_MIGRATION.md` | 3 | Stage A/B label migration architecture and taxonomy design |
+| `04_VIEWPOINT_EXPERIMENTS.md` | 4 | Multi-angle perspective and camera viewpoint benchmarks |
+| `05_MODEL_COMPARISON.md` | 5 | Comparative evaluation of Models A–F with frozen test metrics |
+| `06_ENVIRONMENTAL_ANALYSIS.md` | 6 | Environmental physics, thermal modeling, and optical analysis |
+| `07_ACTIVE_LEARNING.md` | 7 | Human-in-the-loop verification and gatekeeper specifications |
+| `08_FINAL_IMPLEMENTATION_REPORT.md` | 8 | Master implementation verification and integration testing |
+| `09_INDEPENDENT_VALIDATION.md` | 9 | Independent third-party engineering audit and sign-off |
+
+---
+
+## 🔧 Configuration
+
+### Environment Variables
+Copy `.env.example` to `.env` and configure:
+
+```bash
+cp .env.example .env
+```
+
+### Key Configuration Constants
+Defined in `detect.py` and `app.py`:
+
+| Constant | Default | Description |
+| :--- | :--- | :--- |
+| `DEFAULT_CONFIDENCE` | `0.10` | Minimum detection confidence threshold |
+| `DEFAULT_IOU` | `0.45` | IoU threshold for NMS suppression |
+| `DEFAULT_IMAGE_SIZE` | `960` | Inference image resolution (CLI) |
+| `MAX_CONTENT_LENGTH` | `50 MB` | Maximum upload file size |
+
 ---
 
 ## 📜 License & Acknowledgments
@@ -345,3 +423,19 @@ Health check verifying Flask uptime and active model loaded status.
 - **Software**: Released under the [MIT License](LICENSE).
 - **Dataset**: Provided courtesy of Roboflow Universe under the [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) license.
 - **Maintainer**: **[Kartik Kushwaha](https://github.com/kartik6388k-tech)**
+
+---
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/your-feature`)
+3. Commit your changes (`git commit -m 'Add your feature'`)
+4. Push to the branch (`git push origin feature/your-feature`)
+5. Open a Pull Request
+
+---
+
+<p align="center">
+  Made with ❤️ for railway safety by <a href="https://github.com/kartik6388k-tech">Kartik Kushwaha</a>
+</p>

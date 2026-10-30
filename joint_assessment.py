@@ -13,6 +13,7 @@ Output Categories:
 
 from __future__ import annotations
 
+import argparse
 import logging
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -350,38 +351,150 @@ flowchart TD
     logger.info("Report 06_ENVIRONMENTAL_ANALYSIS.md written successfully.")
 
 
+def create_parser() -> argparse.ArgumentParser:
+    """Create command-line argument parser with rich guiding descriptions."""
+    parser = argparse.ArgumentParser(
+        description="TRACKSCAN V2.1 -- Two-Stage Railway Joint & Defect Assessment Engine",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Decision Categories:
+  - EXPECTED_JOINT_FEATURE  : Nominal mechanical joint within thermal expansion envelope
+  - SUSPECTED_ABNORMAL_GAP   : Joint gap exceeds safe physical expansion limit (sheared bolts)
+  - SUSPECTED_RAIL_FRACTURE  : Continuous rail break without mechanical splice bar / fishplates
+  - MANUAL_REVIEW_REQUIRED   : Missing critical telemetry (e.g. pyrometer temperature, calibration)
+  - INSUFFICIENT_EVIDENCE    : Image degradation (severe blur, glare, or occlusion)
+
+Usage Examples:
+  # 1. Run all standard engineering test scenarios:
+  python joint_assessment.py --demo
+
+  # 2. Evaluate a candidate gap with custom pyrometer temperature:
+  python joint_assessment.py --temperature 45.0 --pixel-gap 70.0 --fishplate
+
+  # 3. Evaluate a gap on uncalibrated camera (flags manual review):
+  python joint_assessment.py --fishplate --pixel-gap 40.0
+        """,
+    )
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Run standard verification test cases (nominal joint, fracture, missing telemetry).",
+    )
+    parser.add_argument(
+        "--temperature",
+        type=float,
+        default=None,
+        help="Rail surface temperature in deg C measured via infrared pyrometer.",
+    )
+    parser.add_argument(
+        "--ambient-temp",
+        type=float,
+        default=None,
+        help="Ambient air temperature in deg C.",
+    )
+    parser.add_argument(
+        "--pixel-gap",
+        type=float,
+        default=None,
+        help="Visual gap opening width in pixels.",
+    )
+    parser.add_argument(
+        "--px-per-mm",
+        type=float,
+        default=None,
+        help="Camera spatial calibration factor in pixels per millimeter (px/mm).",
+    )
+    parser.add_argument(
+        "--fishplate",
+        action="store_true",
+        help="Visual cues indicate presence of mechanical joint splice bars / fishplate bolts.",
+    )
+    parser.add_argument(
+        "--perpendicular",
+        action="store_true",
+        default=True,
+        help="Gap orientation is transverse perpendicular to the rail direction (default: True).",
+    )
+    parser.add_argument(
+        "--sharpness",
+        type=float,
+        default=150.0,
+        help="Laplacian sharpness score of the candidate crop (default: 150.0).",
+    )
+    parser.add_argument(
+        "--generate-report",
+        action="store_true",
+        help="Regenerate reports/06_ENVIRONMENTAL_ANALYSIS.md documentation.",
+    )
+    return parser
+
+
 if __name__ == "__main__":
-    generate_environmental_report()
-    engine = RailwayJointAssessmentEngine(default_px_per_mm=10.0)
+    parser = create_parser()
+    args = parser.parse_args()
 
-    # Test Case 1: Gap without fishplate (Fracture)
-    sample_crop_1 = VisualDetectionCrop(
-        box_id=1,
-        confidence=0.88,
-        bbox_xyxy=(100, 100, 250, 180),
-        aspect_ratio=1.87,
-        has_fishplate_cues=False,
-        is_transverse_perpendicular=True,
-        crop_sharpness=145.0,
-        detected_class="railway-gap",
-    )
-    dec_1 = engine.stage_2_context_assessment(sample_crop_1, EnvironmentalTelemetry(rail_temperature_c=25.0))
-    logger.info(f"Test Case 1 (No Fishplate): {dec_1.primary_decision} -> {dec_1.decision_rationale}")
+    if args.generate_report:
+        generate_environmental_report()
 
-    # Test Case 2: Normal Joint at 30°C
-    sample_crop_2 = VisualDetectionCrop(
-        box_id=2,
-        confidence=0.92,
-        bbox_xyxy=(100, 100, 160, 200),
-        aspect_ratio=0.6,
-        has_fishplate_cues=True,
-        is_transverse_perpendicular=True,
-        crop_sharpness=180.0,
-        detected_class="railway-gap",
-    )
-    dec_2 = engine.stage_2_context_assessment(sample_crop_2, EnvironmentalTelemetry(rail_temperature_c=30.0))
-    logger.info(f"Test Case 2 (Normal Joint 30°C): {dec_2.primary_decision} (Gap: {dec_2.physical_gap_mm}mm)")
+    engine = RailwayJointAssessmentEngine(default_px_per_mm=args.px_per_mm or 10.0)
 
-    # Test Case 3: Joint with Missing Temperature
-    dec_3 = engine.stage_2_context_assessment(sample_crop_2, EnvironmentalTelemetry())
-    logger.info(f"Test Case 3 (Missing Temp): {dec_3.primary_decision} -> Missing: {dec_3.missing_prerequisites}")
+    if args.demo or (args.temperature is None and args.pixel_gap is None):
+        print("\n" + "=" * 65)
+        print("TRACKSCAN V2.1 — Running Joint Assessment Scenarios (Demo)")
+        print("=" * 65)
+
+        # Test Case 1: Gap without fishplate (Fracture)
+        sample_crop_1 = VisualDetectionCrop(
+            box_id=1,
+            confidence=0.88,
+            bbox_xyxy=(100, 100, 250, 180),
+            aspect_ratio=1.87,
+            has_fishplate_cues=False,
+            is_transverse_perpendicular=True,
+            crop_sharpness=145.0,
+            detected_class="railway-gap",
+        )
+        dec_1 = engine.stage_2_context_assessment(sample_crop_1, EnvironmentalTelemetry(rail_temperature_c=25.0))
+        print(f"\n[Scenario 1: No Fishplates (Fracture)]\n  Decision : {dec_1.primary_decision}\n  Rationale: {dec_1.decision_rationale}")
+
+        # Test Case 2: Normal Joint at 30°C
+        sample_crop_2 = VisualDetectionCrop(
+            box_id=2,
+            confidence=0.92,
+            bbox_xyxy=(100, 100, 160, 200),
+            aspect_ratio=0.6,
+            has_fishplate_cues=True,
+            is_transverse_perpendicular=True,
+            crop_sharpness=180.0,
+            detected_class="railway-gap",
+        )
+        dec_2 = engine.stage_2_context_assessment(sample_crop_2, EnvironmentalTelemetry(rail_temperature_c=30.0))
+        print(f"\n[Scenario 2: Nominal Joint @ 30°C]\n  Decision : {dec_2.primary_decision}\n  Gap (mm) : {dec_2.physical_gap_mm}\n  Envelope : {dec_2.expected_thermal_envelope_mm}")
+
+        # Test Case 3: Joint with Missing Temperature
+        dec_3 = engine.stage_2_context_assessment(sample_crop_2, EnvironmentalTelemetry())
+        print(f"\n[Scenario 3: Missing Pyrometer Telemetry]\n  Decision : {dec_3.primary_decision}\n  Missing  : {dec_3.missing_prerequisites}")
+        print("=" * 65 + "\n")
+    else:
+        # Custom assessment from CLI arguments
+        telemetry = EnvironmentalTelemetry(
+            rail_temperature_c=args.temperature,
+            ambient_temperature_c=args.ambient_temp,
+        )
+        crop = VisualDetectionCrop(
+            box_id=1,
+            confidence=0.90,
+            bbox_xyxy=(0, 0, int(args.pixel_gap or 60), 100),
+            aspect_ratio=0.6,
+            has_fishplate_cues=args.fishplate,
+            is_transverse_perpendicular=args.perpendicular,
+            crop_sharpness=args.sharpness,
+            detected_class="railway-gap",
+        )
+        dec = engine.stage_2_context_assessment(crop, telemetry)
+        print("\n" + "=" * 65)
+        print("TRACKSCAN V2.1 — Custom Joint Assessment Result")
+        print("=" * 65)
+        for k, v in asdict(dec).items():
+            print(f"  {k:<30}: {v}")
+        print("=" * 65 + "\n")

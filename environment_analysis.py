@@ -6,6 +6,7 @@ and models physical track environmental parameters.
 
 from __future__ import annotations
 
+import argparse
 import logging
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -142,17 +143,118 @@ def compute_theoretical_rail_movement(telemetry: EnvironmentalTelemetry) -> Dict
     }
 
 
+def create_parser() -> argparse.ArgumentParser:
+    """Create command-line argument parser with rich guiding descriptions."""
+    parser = argparse.ArgumentParser(
+        description="TRACKSCAN V2.1 -- Environmental Analysis & Thermal Physics Engine",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Thermal Modeling Formula:
+  dL = alpha * L * (T_rail - T_neutral)
+  where alpha = 1.15e-5 / C (structural rail steel)
+
+Usage Examples:
+  # 1. Assess visual lighting, shadows, and glints in a track image:
+  python environment_analysis.py --image "dataset/test/images/Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg"
+
+  # 2. Calculate physical thermal movement for rail temperature of 48 C:
+  python environment_analysis.py --temperature 48.0
+
+  # 3. Custom panel length (e.g. 50m) and neutral stress-free temperature (32 C):
+  python environment_analysis.py --temperature 55.0 --rail-length 50.0 --neutral-temp 32.0
+
+  # 4. Run built-in demo scenarios:
+  python environment_analysis.py --demo
+        """,
+    )
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Run built-in test scenarios (hot summer 52 C, cold winter -8 C, and sample image assessment).",
+    )
+    parser.add_argument(
+        "--image",
+        type=Path,
+        default=None,
+        help="Path to track image to evaluate luminance, contrast, shadows, and specular reflections.",
+    )
+    parser.add_argument(
+        "--temperature",
+        type=float,
+        default=None,
+        help="Current rail surface temperature in deg C (from infrared pyrometer).",
+    )
+    parser.add_argument(
+        "--ambient-temp",
+        type=float,
+        default=None,
+        help="Ambient air temperature in deg C.",
+    )
+    parser.add_argument(
+        "--rail-length",
+        type=float,
+        default=25.0,
+        help="Nominal jointed track panel length in meters (default: 25.0 m).",
+    )
+    parser.add_argument(
+        "--neutral-temp",
+        type=float,
+        default=30.0,
+        help="Stress-free rail neutral temperature in deg C (default: 30.0 C).",
+    )
+    return parser
+
+
 if __name__ == "__main__":
+    parser = create_parser()
+    args = parser.parse_args()
+
     ROOT_DIR = Path(__file__).resolve().parent
-    test_img = ROOT_DIR / "dataset" / "test" / "images" / "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg"
-    logger.info("Testing Visual Environment Assessment...")
-    env_eval = assess_visual_environment(test_img)
-    logger.info(f"Visual Assessment: {asdict(env_eval)}")
 
-    logger.info("Testing Thermal Movement Computation (Hot Summer: 52°C)...")
-    hot_telemetry = EnvironmentalTelemetry(rail_temperature_c=52.0)
-    logger.info(f"Summer Result: {compute_theoretical_rail_movement(hot_telemetry)}")
+    if args.image is not None:
+        if not args.image.exists():
+            logger.error(f"Image not found: {args.image}")
+            raise SystemExit(1)
+        env_eval = assess_visual_environment(args.image)
+        print("\n" + "=" * 60)
+        print("TRACKSCAN V2.1 -- Visual Environment Assessment Result")
+        print("=" * 60)
+        for key, value in asdict(env_eval).items():
+            print(f"  {key:<30}: {value}")
+        print("=" * 60 + "\n")
 
-    logger.info("Testing Thermal Movement Computation (Cold Winter: -8°C)...")
-    cold_telemetry = EnvironmentalTelemetry(rail_temperature_c=-8.0)
-    logger.info(f"Winter Result: {compute_theoretical_rail_movement(cold_telemetry)}")
+    if args.temperature is not None:
+        telemetry = EnvironmentalTelemetry(
+            rail_temperature_c=args.temperature,
+            ambient_temperature_c=args.ambient_temp,
+            nominal_rail_length_m=args.rail_length,
+            neutral_temperature_c=args.neutral_temp,
+        )
+        result = compute_theoretical_rail_movement(telemetry)
+        print("\n" + "=" * 60)
+        print(f"TRACKSCAN V2.1 -- Thermal Movement Calculation ({args.temperature} C)")
+        print("=" * 60)
+        for key, value in result.items():
+            print(f"  {key:<25}: {value}")
+        print("=" * 60 + "\n")
+
+    if args.demo or (args.image is None and args.temperature is None):
+        test_img = ROOT_DIR / "dataset" / "test" / "images" / "Image-072_jpg.rf.97b2a56484d158096aa94981fb275b5c.jpg"
+        print("\n" + "=" * 60)
+        print("TRACKSCAN V2.1 -- Running Environment Demo Scenarios")
+        print("=" * 60)
+        if test_img.exists():
+            logger.info("Evaluating Sample Image Visual Environment...")
+            env_eval = assess_visual_environment(test_img)
+            print(f"Visual Assessment Tag : {env_eval.environmental_condition_tag}")
+            print(f"Shadow Area Ratio     : {env_eval.shadow_area_ratio*100:.1f}%")
+            print(f"Sharpness (Laplacian) : {env_eval.sharpness_laplacian:.1f}")
+
+        logger.info("Evaluating Summer Thermal Expansion (52 C)...")
+        hot_res = compute_theoretical_rail_movement(EnvironmentalTelemetry(rail_temperature_c=52.0))
+        print(f"Summer Expansion (52 C): {hot_res['expansion_mm']} mm | Safe Range: {hot_res['safe_gap_range_mm']} mm")
+
+        logger.info("Evaluating Winter Thermal Contraction (-8 C)...")
+        cold_res = compute_theoretical_rail_movement(EnvironmentalTelemetry(rail_temperature_c=-8.0))
+        print(f"Winter Contraction (-8 C): {cold_res['expansion_mm']} mm | Safe Range: {cold_res['safe_gap_range_mm']} mm")
+        print("=" * 60 + "\n")
